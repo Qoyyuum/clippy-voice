@@ -79,4 +79,39 @@ describe("Worker integration", () => {
     expect(JSON.stringify(instanceBody)).not.toContain("paperclip-secret");
     expect(instanceBody.instance.encrypted_token).toBeUndefined();
   });
+
+
+  it("supports organization invitation and member access", async () => {
+    const testEnv = env(sqliteD1());
+    const app = createApp(testEnv);
+    const signupOwner = await app.fetch(new Request("http://localhost/api/auth/sign-up/email", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner2@example.com", password: "correct-horse-battery", name: "Owner" }),
+    }), testEnv as never, {} as never);
+    const ownerCookie = signupOwner.headers.get("set-cookie")?.split(";")[0]!;
+    const createOrg = await app.fetch(new Request("http://localhost/api/auth/organization/create", {
+      method: "POST", headers: { "content-type": "application/json", cookie: ownerCookie },
+      body: JSON.stringify({ name: "Invite Org", slug: "invite-org" }),
+    }), testEnv as never, {} as never);
+    const orgBody = await createOrg.json() as Record<string, unknown>;
+    const organizationId = String(orgBody.id ?? (orgBody.organization as Record<string, unknown> | undefined)?.id);
+    const invite = await app.fetch(new Request("http://localhost/api/auth/organization/invite-member", {
+      method: "POST", headers: { "content-type": "application/json", cookie: ownerCookie },
+      body: JSON.stringify({ organizationId, email: "member@example.com", role: "member" }),
+    }), testEnv as never, {} as never);
+    expect(invite.status).toBeLessThan(300);
+    const invitation = await invite.json() as { id?: string };
+    const signupMember = await app.fetch(new Request("http://localhost/api/auth/sign-up/email", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "member@example.com", password: "correct-horse-battery", name: "Member" }),
+    }), testEnv as never, {} as never);
+    const memberCookie = signupMember.headers.get("set-cookie")?.split(";")[0]!;
+    const accept = await app.fetch(new Request("http://localhost/api/auth/organization/accept-invitation", {
+      method: "POST", headers: { "content-type": "application/json", cookie: memberCookie },
+      body: JSON.stringify({ invitationId: invitation.id }),
+    }), testEnv as never, {} as never);
+    expect(accept.status).toBeLessThan(300);
+    const overview = await app.fetch(new Request(`http://localhost/api/orgs/${organizationId}/overview`, { headers: { cookie: memberCookie } }), testEnv as never, {} as never);
+    expect(overview.status).toBe(200);
+  });
 });

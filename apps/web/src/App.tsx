@@ -74,6 +74,15 @@ export function App() {
         await api(`/api/orgs/${organizationId}/voice-access/pin`, { method: "POST", body: JSON.stringify({ pin: data.pin, phoneNumber: data.phoneNumber }) });
         setNotice("Voice PIN saved.");
       }
+      if (action === "invite") {
+        const result = await api(`/api/auth/organization/invite-member`, { method: "POST", body: JSON.stringify({ organizationId, email: data.inviteEmail, role: data.inviteRole ?? "member" }) });
+        setNotice(`Invitation created for ${result.email ?? data.inviteEmail}. Share invitation ID: ${result.id}`);
+      }
+      if (action === "accept") {
+        await api(`/api/auth/organization/accept-invitation`, { method: "POST", body: JSON.stringify({ invitationId: data.invitationId }) });
+        setNotice("Invitation accepted. Reloading organizations…");
+        await loadOrganizations();
+      }
       if (action === "pair") {
         const result = await api(`/api/orgs/${organizationId}/pairing-codes`, { method: "POST", body: JSON.stringify({ instanceId: data.instanceId }) });
         setNotice(`Pairing code: ${result.code}`);
@@ -112,6 +121,8 @@ export function App() {
         <label>Organization ID<input value={organizationId} onChange={(e) => setOrganizationId(e.target.value)} placeholder="org id" /></label>
         <form onSubmit={(e) => void createOrganization(e).catch((error) => setNotice(error.message))}><input name="orgName" placeholder="New organization name" required /><input name="orgSlug" placeholder="organization-slug" required /><button>Create organization</button></form>
         {organizations.map((org) => <button key={String(org.id)} onClick={() => setOrganizationId(String(org.id))}>{String(org.name)}</button>)}
+        <form onSubmit={(e) => void submitForm(e)}><input type="hidden" name="action" value="invite" /><input name="inviteEmail" type="email" placeholder="member@example.com" required /><select name="inviteRole"><option value="member">member</option><option value="admin">admin</option></select><button>Invite member</button></form>
+        <form onSubmit={(e) => void submitForm(e)}><input type="hidden" name="action" value="accept" /><input name="invitationId" placeholder="Invitation ID" required /><button>Accept invitation</button></form>
       </article>
       <article><h2>Billing</h2>
         <p>Free tier: one instance, five voice minutes monthly, ten confirmed writes. Upgrade for production limits and dedicated numbers.</p>
