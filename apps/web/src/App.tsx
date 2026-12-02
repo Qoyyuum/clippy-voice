@@ -24,6 +24,7 @@ export function App() {
   const [paddle, setPaddle] = useState<Paddle | undefined>();
 
   useEffect(() => { localStorage.setItem("organizationId", organizationId); }, [organizationId]);
+  useEffect(() => { void loadOrganizations().catch(() => undefined); }, []);
   useEffect(() => {
     if (!organizationId) return;
     void refresh().catch((error) => setNotice(error.message));
@@ -45,14 +46,17 @@ export function App() {
 
   async function loadOrganizations() {
     const result = await api("/api/auth/organization/list");
-    setOrganizations(Array.isArray(result) ? result : result.organizations ?? []);
+    const list = Array.isArray(result) ? result : result.organizations ?? [];
+    setOrganizations(list);
+    if (!organizationId && list[0]?.id) setOrganizationId(String(list[0].id));
   }
 
   async function createOrganization(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
     const result = await api("/api/auth/organization/create", { method: "POST", body: JSON.stringify({ name: data.orgName, slug: data.orgSlug }) });
-    if (result?.id) setOrganizationId(result.id);
+    const createdId = result?.id ?? result?.organization?.id;
+    if (createdId) setOrganizationId(String(createdId));
     await loadOrganizations();
     setNotice("Organization created.");
   }

@@ -120,3 +120,11 @@ describe("Paperclip voice write mapping", () => {
     expect(String((calls[1].args[1] as Record<string, unknown>).idempotencyKey)).toMatch(/[0-9a-f-]{36}/i);
   });
 });
+
+describe("Conversation Relay caller resolution", () => {
+  it("uses the callee for outbound calls and caller for inbound calls", async () => {
+    const { resolveRelayCallerNumber } = await import("../src/call-session");
+    expect(resolveRelayCallerNumber({ direction: "outbound", from: "+15550000000", to: "+15550000001" }, {})).toBe("+15550000001");
+    expect(resolveRelayCallerNumber({ direction: "inbound", from: "+15550000001", to: "+15550000000" }, {})).toBe("+15550000001");
+  });
+});

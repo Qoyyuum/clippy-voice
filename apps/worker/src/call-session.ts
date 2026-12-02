@@ -14,7 +14,14 @@ interface RelayMessage {
   callSid?: string;
   from?: string;
   customParameters?: { callReference?: string };
+  direction?: string;
+  to?: string;
   last?: boolean;
+}
+
+export function resolveRelayCallerNumber(message: Pick<RelayMessage, "direction" | "from" | "to">, call: Record<string, unknown>): string {
+  if (String(message.direction ?? call.direction ?? "") === "outbound") return String(message.to ?? call.to_number ?? "");
+  return String(message.from ?? call.from_number ?? "");
 }
 
 export class CallSession {
@@ -75,14 +82,14 @@ export class CallSession {
     if (!this.call) return this.say("I could not find this call session. Goodbye.", true);
     this.instance = await this.env.DB.prepare("SELECT * FROM paperclip_instances WHERE id = ?").bind(this.call.instance_id).first<Record<string, unknown>>() ?? null;
     if (!this.instance) return this.say("The connected Paperclip instance is unavailable. Goodbye.", true);
-    const from = String(message.from ?? this.call.from_number ?? "");
+    const from = resolveRelayCallerNumber(message, this.call);
     this.access = await this.env.DB.prepare("SELECT * FROM voice_access_profiles WHERE organization_id = ? AND phone_number = ?")
       .bind(this.call.organization_id, from).first<Record<string, unknown>>() ?? null;
     if (!this.access) return this.say("This phone number is not registered for Clippy Voice access. Goodbye.", true);
     if (this.access.locked_until && String(this.access.locked_until) > nowIso()) return this.say("This voice profile is temporarily locked. Goodbye.", true);
     const subscription = await this.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(this.call.organization_id).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
-    setTimeout(() => { void this.say("Your organization has reached the maximum duration for this call. Goodbye.", true); }, entitlement.maxCallSeconds * 1000);
+    setTimeout(() => { if (!this.finished) void this.say("Your organization has reached the maximum duration for this call. Goodbye.", true); }, entitlement.maxCallSeconds * 1000);
     await this.say("Welcome to Clippy Voice. Please enter or say your voice PIN.");
   }
 
@@ -139,7 +146,7 @@ export class CallSession {
   private async runAssistant(text: string): Promise<void> {
     const subscription = await this.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(this.call?.organization_id).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
-    const usage = await getUsage(this.env.DB, String(this.call?.organization_id));
+    const usage = await getUsage(this.env.DB, String(this.call?.organization_id), new Date().toISOString().slice(0, 7));
     if (!checkUsage(entitlement, usage, "voice_call").allowed) return this.say("Your organization has reached its monthly voice usage limit. Goodbye.", true);
     const llm = new OpenAiCompatibleLlmClient({ apiKey: this.env.OPENAI_API_KEY, baseUrl: this.env.OPENAI_BASE_URL, model: this.env.OPENAI_MODEL });
     const system = `You are Clippy Voice, a concise phone assistant for a Paperclip instance. Use tools for facts and actions. Never invent Paperclip state. Writes require confirmation. Forbidden operations include deletion, termination, credential rotation, permission changes, and billing changes.`;
@@ -187,7 +194,7 @@ export class CallSession {
     const payload = this.confirmation.payload as Record<string, unknown>;
     const subscription = await this.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(this.call?.organization_id).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
-    const usage = await getUsage(this.env.DB, String(this.call?.organization_id));
+    const usage = await getUsage(this.env.DB, String(this.call?.organization_id), new Date().toISOString().slice(0, 7));
     const decision = checkUsage(entitlement, usage, "write_action");
     if (!decision.allowed) {
       await auditVoiceAction(this.env.DB, { organizationId: String(this.call?.organization_id), callId: String(this.call?.id), instanceId: String(this.instance?.id), action, payload, confirmed: true, result: "quota_denied", error: decision.reason });
