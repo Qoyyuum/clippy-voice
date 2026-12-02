@@ -29,6 +29,7 @@ export class CallSession {
   private call: Record<string, unknown> | null = null;
   private instance: Record<string, unknown> | null = null;
   private startedAt = Date.now();
+  private finished = false;
 
   constructor(state: DurableObjectState, env: WorkerEnv) {
     this.state = state;
@@ -79,6 +80,9 @@ export class CallSession {
       .bind(this.call.organization_id, from).first<Record<string, unknown>>() ?? null;
     if (!this.access) return this.say("This phone number is not registered for Clippy Voice access. Goodbye.", true);
     if (this.access.locked_until && String(this.access.locked_until) > nowIso()) return this.say("This voice profile is temporarily locked. Goodbye.", true);
+    const subscription = await this.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(this.call.organization_id).first<Record<string, string>>();
+    const entitlement = getEntitlement(subscription?.status);
+    setTimeout(() => { void this.say("Your organization has reached the maximum duration for this call. Goodbye.", true); }, entitlement.maxCallSeconds * 1000);
     await this.say("Welcome to Clippy Voice. Please enter or say your voice PIN.");
   }
 
@@ -220,7 +224,8 @@ export class CallSession {
   }
 
   private async finish(status: string): Promise<void> {
-    if (!this.call?.id) return;
+    if (!this.call?.id || this.finished) return;
+    this.finished = true;
     const durationSeconds = Math.max(1, Math.round((Date.now() - this.startedAt) / 1000));
     await this.env.DB.prepare("UPDATE voice_calls SET status = ?, ended_at = COALESCE(ended_at, ?), duration_seconds = MAX(duration_seconds, ?) WHERE id = ?")
       .bind(status, nowIso(), durationSeconds, this.call.id).run();

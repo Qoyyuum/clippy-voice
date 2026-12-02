@@ -6,7 +6,7 @@ import { createAuth, requireAdmin, requireMember, type WorkerEnv } from "./auth"
 import { checkUsage, getEntitlement, processPaddleEvent, verifyPaddleWebhook } from "./billing";
 import { countInstances, getInstance, getUsage, insertInstance, listInstances, publicInstance, recordUsage } from "./db";
 import { conversationRelayTwiML, validateTwilioSignature } from "./twilio";
-import schemaSql from "./schema.sql?raw";
+import { schemaSql } from "./schema-sql";
 
 type Variables = { user: { id: string }; member: { id: string; organizationId: string; userId: string; role: string } };
 
@@ -137,6 +137,23 @@ export function createApp(env: WorkerEnv) {
       ON CONFLICT(organization_id, user_id) DO UPDATE SET phone_number=excluded.phone_number, pin_hash=excluded.pin_hash, role=excluded.role, failed_attempts=0, locked_until=NULL, updated_at=excluded.updated_at`)
       .bind(id, c.req.param("organizationId"), targetUserId, body.phoneNumber ?? null, pinHash, body.role ?? member.role, nowIso(), nowIso()).run();
     return c.json({ ok: true });
+  });
+
+  app.post("/api/orgs/:organizationId/phone-numbers/assign", async (c) => {
+    requireAdmin(c.get("member"));
+    const organizationId = c.req.param("organizationId");
+    const body = await c.req.json().catch(() => null) as { phoneNumber?: string; twilioSid?: string; instanceId?: string; kind?: string } | null;
+    if (!body?.phoneNumber || !/^\+[1-9]\d{7,14}$/.test(body.phoneNumber)) return c.json({ error: "A valid E.164 phone number is required" }, 400);
+    const subscription = await c.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(organizationId).first<Record<string, string>>();
+    const entitlement = getEntitlement(subscription?.status);
+    const kind = body.kind ?? "dedicated";
+    if (kind === "dedicated" && !checkUsage(entitlement, await getUsage(c.env.DB, organizationId, monthKey()), "dedicated_number").allowed) return c.json({ error: "Dedicated phone numbers require a paid subscription" }, 402);
+    const instance = body.instanceId ? await getInstance(c.env.DB, organizationId, body.instanceId) : null;
+    if (body.instanceId && !instance) return c.json({ error: "Instance not found" }, 404);
+    const id = newId("phone");
+    await c.env.DB.prepare("INSERT INTO phone_numbers (id, organization_id, twilio_sid, phone_number, kind, instance_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, organizationId, body.twilioSid ?? null, body.phoneNumber, kind, instance?.id ?? null, nowIso(), nowIso()).run();
+    return c.json({ id, phoneNumber: body.phoneNumber, kind, instanceId: instance?.id ?? null }, 201);
   });
 
   app.get("/api/orgs/:organizationId/calls", async (c) => {

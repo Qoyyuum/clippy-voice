@@ -10,7 +10,7 @@ describe("PaperclipClient", () => {
     const fetchImpl = vi.fn(async () => json([{ id: "agent-1" }]));
     const client = new PaperclipClient({ baseUrl: "https://clippy.example/", token: "secret", fetchImpl: fetchImpl as typeof fetch });
     await client.listAgents("company-1");
-    const [url, init] = fetchImpl.mock.calls[0];
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://clippy.example/api/companies/company-1/agents");
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer secret");
   });

@@ -20,6 +20,9 @@ importers:
       '@clippy-voice/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@paddle/paddle-js':
+        specifier: ^1.6.6
+        version: 1.6.6
       better-auth:
         specifier: ^1.6.0
         version: 1.7.29(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@3.2.7(jsdom@27.4.0(@noble/hashes@2.4.0)))
@@ -737,6 +740,9 @@ packages:
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
+
+  '@paddle/paddle-js@1.6.6':
+    resolution: {integrity: sha512-MHkqW4b7DP6F0HvbNG6HnGcSUdX2znwsvENIqJQuMqTtwcRPo6tTg8m1ail02mAODbFu/wsWUcRdsW7a9DVyTQ==}
 
   '@paperclipai/plugin-sdk@2026.1117.0':
     resolution: {integrity: sha512-Hje8Yd46Jv+VKRBzsMLGYX2XiJe4+6WqmGwhKaXX0W3Qhu5lopYsaPrxo2+e9TCLz/eCZW0bIPeR3UUf3JNfkg==}
@@ -2258,6 +2264,8 @@ snapshots:
   '@noble/ciphers@2.4.0': {}
 
   '@noble/hashes@2.4.0': {}
+
+  '@paddle/paddle-js@1.6.6': {}
 
   '@paperclipai/plugin-sdk@2026.1117.0(react@19.3.1)':
     dependencies:
