@@ -22,9 +22,9 @@ export async function executeReadTool(client: PaperclipClient, companyId: string
     case "get_connection_status": return client.health();
     case "list_agents": return client.listAgents(companyId);
     case "get_agent": return client.getAgent(companyId, String(args.agentRef ?? args.agentId ?? ""));
-    case "list_open_issues": return client.listIssues(companyId, { status: String(args.status ?? "open"), limit: Number(args.limit ?? 10) });
+    case "list_open_issues": return client.listIssues(companyId, { status: String(args.status ?? "todo,in_progress"), limit: Number(args.limit ?? 10) });
     case "get_issue_status": return client.getIssue(String(args.issueId ?? ""));
-    case "list_blocked_or_stalled_work": return client.listIssues(companyId, { status: "blocked", limit: Number(args.limit ?? 10) });
+    case "list_blocked_or_stalled_work": return client.listIssues(companyId, { displayStatus: "blocked", limit: Number(args.limit ?? 10) });
     case "list_routines": return client.listRoutines(companyId);
     case "get_recent_activity": return client.listActivity(companyId, Number(args.limit ?? 10));
   }
@@ -35,10 +35,15 @@ export async function executeWriteTool(client: PaperclipClient, companyId: strin
     case "create_issue": return client.createIssue(companyId, payload as never);
     case "assign_issue": return client.updateIssue(String(payload.issueId), { assigneeAgentId: String(payload.assigneeAgentId) });
     case "comment_on_issue": return client.addIssueComment(String(payload.issueId), { body: String(payload.body) });
-    case "wake_agent": return client.wakeAgent(String(payload.agentId), { reason: String(payload.reason ?? "Requested by voice"), source: "clippy-voice" });
+    case "wake_agent": return client.wakeAgent(String(payload.agentId), { reason: String(payload.reason ?? "Requested by voice"), source: "on_demand", triggerDetail: "manual" });
     case "invoke_agent_heartbeat": return client.invokeAgentHeartbeat(String(payload.agentId));
     case "run_routine": return client.runRoutine(String(payload.routineId));
-    case "retry_issue": return client.retryIssue(String(payload.issueId), { reason: String(payload.reason ?? "Retry requested by voice") });
+    case "retry_issue": {
+      const issue = await client.getIssue(String(payload.issueId));
+      const interruption = issue.interruption as Record<string, unknown> | undefined;
+      const observedRunId = interruption?.observedRunId ?? issue.latestRunId ?? null;
+      return client.retryIssue(String(payload.issueId), { idempotencyKey: crypto.randomUUID(), observedRunId: observedRunId == null ? null : String(observedRunId) });
+    }
     case "pause_agent": return client.pauseAgent(String(payload.agentId));
     case "resume_agent": return client.resumeAgent(String(payload.agentId));
   }

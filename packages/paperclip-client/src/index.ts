@@ -1,12 +1,12 @@
 export interface PaperclipAgent { id: string; name?: string; status?: string; [key: string]: unknown }
 export interface PaperclipIssue { id: string; title?: string; status?: string; [key: string]: unknown }
 export interface PaperclipRoutine { id: string; title?: string; status?: string; [key: string]: unknown }
-export interface PaperclipIssueListQuery { status?: string; limit?: number; assigneeAgentId?: string; search?: string }
+export interface PaperclipIssueListQuery { status?: string; displayStatus?: string; limit?: number; assigneeAgentId?: string; search?: string }
 export interface CreateIssueInput { title: string; description?: string; assigneeAgentId?: string; priority?: string; projectId?: string }
 export interface UpdateIssueInput { title?: string; description?: string; assigneeAgentId?: string; status?: string; priority?: string; comment?: string }
 export interface AddIssueCommentInput { body: string }
-export interface WakeAgentInput { reason?: string; source?: string }
-export interface RetryIssueInput { reason?: string }
+export interface WakeAgentInput { reason?: string; source?: "timer" | "assignment" | "on_demand" | "automation"; triggerDetail?: "manual" | "ping" | "callback" | "system"; payload?: unknown; idempotencyKey?: string; forceFreshSession?: boolean }
+export interface RetryIssueInput { idempotencyKey: string; observedRunId: string | null }
 
 type FetchLike = typeof fetch;
 

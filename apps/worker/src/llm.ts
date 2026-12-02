@@ -2,10 +2,31 @@ export interface LlmMessage { role: "system" | "user" | "assistant" | "tool"; co
 export interface LlmToolCall { id: string; name: string; arguments: Record<string, unknown> }
 export type LlmResult = { type: "message"; content: string } | { type: "tool_calls"; calls: LlmToolCall[] };
 
-const voiceTools = [
-  "get_connection_status", "list_agents", "get_agent", "list_open_issues", "get_issue_status", "list_blocked_or_stalled_work", "list_routines", "get_recent_activity",
-  "create_issue", "assign_issue", "comment_on_issue", "wake_agent", "invoke_agent_heartbeat", "run_routine", "retry_issue", "pause_agent", "resume_agent",
-];
+
+type ToolParameters = { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: boolean };
+function params(properties: Record<string, unknown>, required: string[] = []): ToolParameters {
+  return { type: "object", properties, required, additionalProperties: false };
+}
+const stringField = (description: string) => ({ type: "string", description });
+export const voiceToolDefinitions = [
+  { function: { name: "get_connection_status", description: "Check Paperclip connectivity and health", parameters: params({}) } },
+  { function: { name: "list_agents", description: "List Paperclip agents in the connected company", parameters: params({}) } },
+  { function: { name: "get_agent", description: "Get one Paperclip agent by id or shortname", parameters: params({ agentRef: stringField("Agent id or company-unique shortname") }, ["agentRef"]) } },
+  { function: { name: "list_open_issues", description: "List open Paperclip issues", parameters: params({ limit: { type: "number", description: "Maximum issues, default 10" } }) } },
+  { function: { name: "get_issue_status", description: "Get the status of one Paperclip issue", parameters: params({ issueId: stringField("Issue UUID or human identifier") }, ["issueId"]) } },
+  { function: { name: "list_blocked_or_stalled_work", description: "List blocked or stalled Paperclip issues", parameters: params({ limit: { type: "number", description: "Maximum issues, default 10" } }) } },
+  { function: { name: "list_routines", description: "List Paperclip routines", parameters: params({}) } },
+  { function: { name: "get_recent_activity", description: "Get recent Paperclip activity", parameters: params({ limit: { type: "number", description: "Maximum activity rows, default 10" } }) } },
+  { function: { name: "create_issue", description: "Prepare creating a Paperclip issue; requires voice confirmation", parameters: params({ title: stringField("Issue title"), description: stringField("Issue description"), assigneeAgentId: stringField("Optional assignee agent id"), priority: stringField("Optional priority") }, ["title"]) } },
+  { function: { name: "assign_issue", description: "Prepare assigning a Paperclip issue; requires voice confirmation", parameters: params({ issueId: stringField("Issue UUID or identifier"), assigneeAgentId: stringField("Assignee agent id") }, ["issueId", "assigneeAgentId"]) } },
+  { function: { name: "comment_on_issue", description: "Prepare commenting on a Paperclip issue; requires voice confirmation", parameters: params({ issueId: stringField("Issue UUID or identifier"), body: stringField("Comment text") }, ["issueId", "body"]) } },
+  { function: { name: "wake_agent", description: "Prepare waking a Paperclip agent; requires voice confirmation", parameters: params({ agentId: stringField("Agent id"), reason: stringField("Reason for waking") }, ["agentId"]) } },
+  { function: { name: "invoke_agent_heartbeat", description: "Prepare invoking an agent heartbeat; requires voice confirmation", parameters: params({ agentId: stringField("Agent id") }, ["agentId"]) } },
+  { function: { name: "run_routine", description: "Prepare running a Paperclip routine; requires voice confirmation", parameters: params({ routineId: stringField("Routine id") }, ["routineId"]) } },
+  { function: { name: "retry_issue", description: "Prepare retrying a Paperclip issue; requires voice confirmation", parameters: params({ issueId: stringField("Issue UUID or identifier"), reason: stringField("Retry reason") }, ["issueId"]) } },
+  { function: { name: "pause_agent", description: "Prepare pausing a Paperclip agent; requires voice confirmation", parameters: params({ agentId: stringField("Agent id") }, ["agentId"]) } },
+  { function: { name: "resume_agent", description: "Prepare resuming a Paperclip agent; requires voice confirmation", parameters: params({ agentId: stringField("Agent id") }, ["agentId"]) } },
+] as const;
 
 export class OpenAiCompatibleLlmClient {
   constructor(private readonly options: { apiKey?: string; baseUrl?: string; model?: string; fetchImpl?: typeof fetch }) {}
@@ -20,14 +41,7 @@ export class OpenAiCompatibleLlmClient {
       body: JSON.stringify({
         model: this.options.model ?? "gpt-4.1-mini",
         messages,
-        tools: voiceTools.map((name) => ({
-          type: "function",
-          function: {
-            name,
-            description: `Paperclip operation ${name}`,
-            parameters: { type: "object", properties: {}, additionalProperties: true },
-          },
-        })),
+        tools: voiceToolDefinitions.map((tool) => ({ type: "function", function: tool.function })),
         tool_choice: "auto",
         temperature: 0.2,
       }),

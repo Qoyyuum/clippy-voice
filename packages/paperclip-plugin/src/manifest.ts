@@ -8,10 +8,6 @@ export const manifest = {
   categories: ["connector", "ui"],
   minimumHostVersion: "2026.1117.0",
   capabilities: [
-    "companies.read",
-    "agents.read",
-    "issues.read",
-    "activity.read",
     "http.outbound",
     "plugin.state.read",
     "plugin.state.write",
@@ -29,24 +25,10 @@ export const manifest = {
       pairingCode: { type: "string", title: "Pairing code" },
     },
   },
-  apiRoutes: [
-    {
-      routeKey: "pair",
-      method: "POST",
-      path: "/pair",
-      auth: "board",
-      capability: "companies.read",
-    },
-    {
-      routeKey: "status",
-      method: "GET",
-      path: "/status",
-      auth: "board",
-      capability: "companies.read",
-    },
-  ],
-  ui: [
-    { type: "dashboardWidget", id: "clippy-voice-status", displayName: "Clippy Voice", exportName: "ClippyVoiceDashboardWidget", order: 10 },
-    { type: "page", id: "clippy-voice", displayName: "Clippy Voice", exportName: "ClippyVoicePage", routePath: "/clippy-voice" },
-  ],
+  ui: {
+    slots: [
+      { type: "dashboardWidget", id: "clippy-voice-status", displayName: "Clippy Voice", exportName: "ClippyVoiceDashboardWidget", order: 10 },
+      { type: "page", id: "clippy-voice", displayName: "Clippy Voice", exportName: "ClippyVoicePage", routePath: "clippy-voice" },
+    ],
+  },
 } as const;

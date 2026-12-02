@@ -38,14 +38,15 @@ CREATE TABLE IF NOT EXISTS verification (
   identifier TEXT NOT NULL,
   value TEXT NOT NULL,
   expiresAt INTEGER NOT NULL,
-  createdAt INTEGER,
-  updatedAt INTEGER
+  createdAt INTEGER NOT NULL,
+  updatedAt INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS organization (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
   logo TEXT,
+  metadata TEXT,
   createdAt INTEGER NOT NULL,
   updatedAt INTEGER
 );

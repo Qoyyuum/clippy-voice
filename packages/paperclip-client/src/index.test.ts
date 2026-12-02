@@ -27,7 +27,7 @@ describe("PaperclipClient", () => {
     await client.wakeAgent("agent-1", { reason: "voice" });
     await client.invokeAgentHeartbeat("agent-1");
     await client.runRoutine("routine-1");
-    await client.retryIssue("issue-1", { reason: "voice" });
+    await client.retryIssue("issue-1", { idempotencyKey: crypto.randomUUID(), observedRunId: "run-1" });
     await client.pauseAgent("agent-1");
     await client.resumeAgent("agent-1");
     expect(calls).toEqual([

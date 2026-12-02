@@ -7,3 +7,4 @@ OPENAI_API_KEY=sk-replace-me
 PADDLE_CLIENT_TOKEN=test_replace_me
 PADDLE_WEBHOOK_SECRET=pdl_ntfset_replace_me
 PADDLE_API_KEY=optional_replace_me
+ENABLE_DEV_MIGRATIONS=true

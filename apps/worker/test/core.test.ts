@@ -75,3 +75,48 @@ describe("Twilio security and TwiML", () => {
     expect(xml).toContain("Hello");
   });
 });
+
+describe("LLM voice tool definitions", () => {
+  it("describes required write payload fields to the model", async () => {
+    const { voiceToolDefinitions } = await import("../src/llm");
+    const createIssue = voiceToolDefinitions.find((tool) => tool.function.name === "create_issue");
+    const comment = voiceToolDefinitions.find((tool) => tool.function.name === "comment_on_issue");
+    expect(createIssue?.function.parameters.required).toContain("title");
+    expect(comment?.function.parameters.required).toEqual(expect.arrayContaining(["issueId", "body"]));
+  });
+  it("does not expose forbidden destructive operations", async () => {
+    const { voiceToolDefinitions } = await import("../src/llm");
+    expect(JSON.stringify(voiceToolDefinitions)).not.toMatch(/terminate_agent|delete_issue|rotate|permission|billing/);
+  });
+});
+
+describe("Paperclip voice read mapping", () => {
+  it("uses real Paperclip issue status filters", async () => {
+    const { executeReadTool } = await import("../src/voice-tools");
+    const calls: string[] = [];
+    const client = {
+      listIssues: async (_companyId: string, query: Record<string, unknown>) => { calls.push(JSON.stringify(query)); return []; },
+    } as never;
+    await executeReadTool(client, "company-1", "list_open_issues", {});
+    await executeReadTool(client, "company-1", "list_blocked_or_stalled_work", {});
+    expect(calls[0]).toContain("todo,in_progress");
+    expect(calls[1]).toContain("displayStatus");
+  });
+});
+
+describe("Paperclip voice write mapping", () => {
+  it("uses valid wakeup fields and creates required retry idempotency data", async () => {
+    const { executeWriteTool } = await import("../src/voice-tools");
+    const calls: Array<{ method: string; args: unknown[] }> = [];
+    const client = {
+      wakeAgent: async (...args: unknown[]) => { calls.push({ method: "wake", args }); return {}; },
+      retryIssue: async (...args: unknown[]) => { calls.push({ method: "retry", args }); return {}; },
+      getIssue: async () => ({ id: "issue-1", interruption: { observedRunId: "run-1" } }),
+    } as never;
+    await executeWriteTool(client, "company-1", "wake_agent", { agentId: "agent-1", reason: "voice" });
+    await executeWriteTool(client, "company-1", "retry_issue", { issueId: "issue-1" });
+    expect(calls[0].args[1]).toMatchObject({ source: "on_demand", triggerDetail: "manual" });
+    expect(calls[1].args[1]).toMatchObject({ observedRunId: "run-1" });
+    expect(String((calls[1].args[1] as Record<string, unknown>).idempotencyKey)).toMatch(/[0-9a-f-]{36}/i);
+  });
+});

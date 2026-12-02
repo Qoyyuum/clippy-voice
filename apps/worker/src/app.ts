@@ -210,6 +210,15 @@ export function createApp(env: WorkerEnv) {
   });
 
   app.get("/twilio/conversation-relay/:callReference", async (c) => {
+    if (c.env.ENABLE_DEV_MIGRATIONS !== "true") {
+      const requestUrl = new URL(c.req.url);
+      const wssUrl = `wss://${requestUrl.host}${requestUrl.pathname}`;
+      const httpsUrl = `https://${requestUrl.host}${requestUrl.pathname}`;
+      const signature = c.req.header("X-Twilio-Signature") ?? null;
+      const valid = await validateTwilioSignature({ authToken: c.env.TWILIO_AUTH_TOKEN, url: wssUrl, params: {}, signature })
+        || await validateTwilioSignature({ authToken: c.env.TWILIO_AUTH_TOKEN, url: httpsUrl, params: {}, signature });
+      if (!valid) return c.text("Invalid Twilio signature", 401);
+    }
     const id = c.env.CALL_SESSION.idFromName(c.req.param("callReference"));
     return c.env.CALL_SESSION.get(id).fetch(c.req.raw);
   });
@@ -254,7 +263,7 @@ async function voiceWebhook(c: any, direction: "inbound" | "outbound", existingR
     await c.env.DB.prepare("UPDATE voice_calls SET twilio_call_sid = COALESCE(?, twilio_call_sid), status = 'in-progress' WHERE id = ?").bind(String(form.CallSid ?? "") || null, callId).run();
   }
   if (!callId) return c.text("Missing call reference", 400);
-  const websocketUrl = new URL(`/twilio/conversation-relay/${callId}?callReference=${callId}`, c.env.BETTER_AUTH_URL);
+  const websocketUrl = new URL(`/twilio/conversation-relay/${callId}`, c.env.BETTER_AUTH_URL);
   websocketUrl.protocol = "wss:";
   return c.text(conversationRelayTwiML({ websocketUrl: websocketUrl.toString(), welcomeGreeting: "Connecting you to Clippy Voice.", callReference: callId }), 200, { "Content-Type": "text/xml" });
 }
