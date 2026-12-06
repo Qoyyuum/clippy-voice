@@ -95,10 +95,11 @@ export async function processPaddleEvent(db: D1Database, event: PaddleEvent, che
   const data = event.data ?? {};
   const organizationId = data.custom_data?.organizationId ?? data.custom_data?.organization_id;
   const checkoutToken = (data.custom_data as Record<string, unknown> | undefined)?.checkoutToken ?? (data.custom_data as Record<string, unknown> | undefined)?.checkout_token;
-  const validCheckout = Boolean(organizationId && checkoutSecret && checkoutToken && safeEqual(String(checkoutToken), await createBillingCheckoutToken(String(organizationId), checkoutSecret)));
+  const existingSubscription = organizationId ? await db.prepare("SELECT updated_at, paddle_subscription_id FROM billing_subscriptions WHERE organization_id = ?").bind(organizationId).first<Record<string, string>>() : null;
+  const signedCheckout = Boolean(organizationId && checkoutSecret && checkoutToken && safeEqual(String(checkoutToken), await createBillingCheckoutToken(String(organizationId), checkoutSecret)));
+  const validCheckout = signedCheckout || Boolean(data.id && existingSubscription?.paddle_subscription_id === data.id);
   if (event.event_type?.startsWith("subscription.") && organizationId && validCheckout) {
     const occurredAt = event.occurred_at ?? new Date().toISOString();
-    const existingSubscription = await db.prepare("SELECT updated_at FROM billing_subscriptions WHERE organization_id = ?").bind(organizationId).first<Record<string, string>>();
     if (existingSubscription?.updated_at && existingSubscription.updated_at > occurredAt) {
       await db.prepare("INSERT INTO billing_events (event_id, event_type, payload, processed_at) VALUES (?, ?, ?, ?)")
         .bind(eventId, event.event_type ?? "unknown", JSON.stringify(event), new Date().toISOString()).run();

@@ -196,11 +196,18 @@ export function createApp(env: WorkerEnv) {
     await c.env.DB.prepare("INSERT INTO voice_calls (id, organization_id, instance_id, direction, from_number, to_number, status, started_at) VALUES (?, ?, ?, 'outbound', ?, ?, 'queued', ?)")
       .bind(callId, organizationId, instance.id, c.env.TWILIO_DEFAULT_FROM_NUMBER, body.to, nowIso()).run();
     const callbackUrl = new URL(`/twilio/voice/outbound/${callId}`, c.env.BETTER_AUTH_URL).toString();
-    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${c.env.TWILIO_ACCOUNT_SID}/Calls.json`, {
-      method: "POST",
-      headers: { Authorization: `Basic ${btoa(`${c.env.TWILIO_ACCOUNT_SID}:${c.env.TWILIO_AUTH_TOKEN}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ To: body.to, From: c.env.TWILIO_DEFAULT_FROM_NUMBER, Url: callbackUrl, StatusCallback: new URL("/twilio/status", c.env.BETTER_AUTH_URL).toString() }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${c.env.TWILIO_ACCOUNT_SID}/Calls.json`, {
+        method: "POST",
+        headers: { Authorization: `Basic ${btoa(`${c.env.TWILIO_ACCOUNT_SID}:${c.env.TWILIO_AUTH_TOKEN}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ To: body.to, From: c.env.TWILIO_DEFAULT_FROM_NUMBER, Url: callbackUrl, StatusCallback: new URL("/twilio/status", c.env.BETTER_AUTH_URL).toString() }),
+      });
+    } catch {
+      await recordUsage(c.env.DB, organizationId, monthKey(), { outboundCalls: -1 });
+      await c.env.DB.prepare("UPDATE voice_calls SET status = ? WHERE id = ?").bind("failed", callId).run();
+      return c.json({ error: "Twilio outbound call creation failed" }, 502);
+    }
     if (!response.ok) {
       await recordUsage(c.env.DB, organizationId, monthKey(), { outboundCalls: -1 });
       await c.env.DB.prepare("UPDATE voice_calls SET status = ? WHERE id = ?").bind("failed", callId).run();
