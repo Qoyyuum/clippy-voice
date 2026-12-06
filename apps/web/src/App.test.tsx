@@ -10,6 +10,7 @@ describe("Clippy Voice dashboard", () => {
     expect(screen.getByText(/Connect Paperclip/i)).toBeTruthy();
     expect(screen.getByText(/Voice access/i)).toBeTruthy();
     expect(screen.getByText(/Billing/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /account/i }));
     expect(screen.getByLabelText("Name")).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
   });

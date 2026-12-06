@@ -1,6 +1,6 @@
 import React, { useEffect, useState, type ReactNode } from "react";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
-import { Activity, Building2, Copy, CreditCard, KeyRound, Link2, Phone, ShieldCheck, Users, Zap } from "lucide-react";
+import { Activity, Building2, Copy, CreditCard, KeyRound, LayoutDashboard, Link2, Menu, Phone, ShieldCheck, User, Users, Zap } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import "./styles.css";
 
+type Page = "overview" | "account" | "team" | "connect" | "voice" | "billing" | "activity";
 type Overview = { entitlement?: Record<string, unknown>; subscription?: Record<string, unknown> | null; usage?: Record<string, number>; instances?: Array<Record<string, unknown>> };
 
 async function api(path: string, options: RequestInit = {}) {
@@ -64,6 +66,8 @@ export function App() {
   const [organizations, setOrganizations] = useState<Array<Record<string, unknown>>>([]);
   const [notice, setNotice] = useState("");
   const [paddle, setPaddle] = useState<Paddle | undefined>();
+  const [page, setPage] = useState<Page>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => { localStorage.setItem("organizationId", organizationId); }, [organizationId]);
   useEffect(() => { void loadOrganizations().catch(() => undefined); }, []);
@@ -169,36 +173,44 @@ export function App() {
   const writeActions = numberValue(usage.writeActions);
   const outboundCalls = numberValue(usage.outboundCalls);
 
+  const pages: Array<{ id: Page; label: string; icon: ReactNode }> = [
+    { id: "overview", label: "Overview", icon: <LayoutDashboard className="size-4" /> },
+    { id: "account", label: "Account", icon: <User className="size-4" /> },
+    { id: "team", label: "Team access", icon: <Users className="size-4" /> },
+    { id: "connect", label: "Connect Paperclip", icon: <Link2 className="size-4" /> },
+    { id: "voice", label: "Voice access", icon: <KeyRound className="size-4" /> },
+    { id: "billing", label: "Billing", icon: <CreditCard className="size-4" /> },
+    { id: "activity", label: "Activity", icon: <Activity className="size-4" /> },
+  ];
+  const navigation = <nav className="space-y-1">{pages.map((item) => <button key={item.id} type="button" onClick={() => { setPage(item.id); setMenuOpen(false); }} className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-medium transition ${page === item.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{item.icon}{item.label}</button>)}</nav>;
+
   return <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_34rem),linear-gradient(to_bottom,var(--background),color-mix(in_oklch,var(--muted)_55%,var(--background)))]">
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
-      <header className="overflow-hidden rounded-[2rem] border bg-card/85 shadow-sm backdrop-blur">
-        <div className="grid gap-8 p-6 md:grid-cols-[1fr_auto] md:items-end lg:p-8">
-          <div className="space-y-4">
-            <Badge variant="secondary" className="w-fit"><Zap className="size-3.5" /> Paperclip operations by phone</Badge>
-            <div className="space-y-2">
-              <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Clippy Voice</h1>
-              <p className="max-w-2xl text-balance text-muted-foreground">A multi-tenant voice AI assistant for Paperclip with organization controls, exact write confirmation, usage limits, and auditable operations.</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="capitalize">{tier} plan</Badge>
-            <Badge variant="secondary"><ShieldCheck className="size-3.5" /> confirmed writes only</Badge>
-          </div>
-        </div>
+      <header className="flex items-center gap-3 rounded-[2rem] border bg-card/85 p-4 shadow-sm backdrop-blur">
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild><Button variant="outline" size="icon" className="lg:hidden" aria-label="Open navigation"><Menu className="size-4" /></Button></SheetTrigger>
+          <SheetContent side="left" className="w-80 p-5"><SheetHeader className="mb-6"><SheetTitle>Clippy Voice</SheetTitle><SheetDescription>Paperclip operations by phone</SheetDescription></SheetHeader>{navigation}</SheetContent>
+        </Sheet>
+        <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><Zap className="size-4 text-primary" /><h1 className="truncate text-2xl font-semibold tracking-tight">Clippy Voice</h1></div><p className="text-sm text-muted-foreground">Audited Paperclip operations by phone</p></div>
+        <Badge variant="outline" className="capitalize">{tier} plan</Badge>
       </header>
 
       {notice && <Alert><Activity className="size-4" /><AlertTitle>Status</AlertTitle><AlertDescription>{notice}</AlertDescription></Alert>}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {page === "overview" && <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<Building2 className="size-5" />} label="Instances" value={`${instances.length} / ${numberValue(entitlement.maxInstances, 1)}`} detail="Paperclip connections" />
         <StatCard icon={<Phone className="size-5" />} label="Voice usage" value={`${Math.floor(voiceSeconds / 60)}m`} detail={`${numberValue(entitlement.maxVoiceSecondsPerMonth, 300)} seconds monthly cap`} />
         <StatCard icon={<ShieldCheck className="size-5" />} label="Write actions" value={String(writeActions)} detail={`${numberValue(entitlement.maxWriteActionsPerMonth, 10)} confirmed monthly`} />
         <StatCard icon={<Users className="size-5" />} label="Organizations" value={String(organizations.length)} detail="Teams you can access" />
-      </section>
+      </section>}
 
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <aside className="space-y-6">
-          <Card>
+          <div className="sticky top-6 hidden rounded-3xl border bg-card/85 p-3 shadow-sm lg:block">{navigation}</div>
+        </aside>
+
+        <div className="space-y-6">
+          {page === "account" && <Card>
             <CardHeader><CardTitle>Account</CardTitle><CardDescription>Sign in and choose the organization you want to manage.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <Field label="Name"><Input placeholder="Ada Lovelace" value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -217,9 +229,9 @@ export function App() {
                 {organizations.length === 0 ? <EmptyState>No organizations loaded yet.</EmptyState> : organizations.map((org) => <button key={String(org.id)} className={`w-full rounded-2xl border px-3 py-2 text-left text-sm transition hover:bg-muted ${String(org.id) === organizationId ? "border-primary bg-primary/10" : "bg-background"}`} onClick={() => setOrganizationId(String(org.id))} type="button"><span className="block font-medium">{String(org.name)}</span><span className="block truncate text-xs text-muted-foreground">{String(org.id)}</span></button>)}
               </div>
             </CardContent>
-          </Card>
+          </Card>}
 
-          <Card>
+          {page === "team" && <Card>
             <CardHeader><CardTitle>Team access</CardTitle><CardDescription>Invite operators or accept an invitation.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
@@ -235,12 +247,10 @@ export function App() {
                 <Button variant="secondary" className="w-full">Accept invitation</Button>
               </form>
             </CardContent>
-          </Card>
-        </aside>
+          </Card>}
 
-        <div className="space-y-6">
-          <section className="grid gap-6 xl:grid-cols-2">
-            <Card>
+          <section className="space-y-6">
+            {page === "connect" && <Card>
               <CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="size-4" /> Connect Paperclip</CardTitle><CardDescription>Connect a company-scoped Paperclip API token. Tokens are encrypted and never shown again.</CardDescription></CardHeader>
               <CardContent><form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
                 <input type="hidden" name="action" value="connect" />
@@ -250,9 +260,9 @@ export function App() {
                 <Field label="API token"><Input name="token" placeholder="Paperclip API token" type="password" required disabled={!organizationId} /></Field>
                 <Button className="w-full" disabled={!organizationId}>Connect instance</Button>
               </form></CardContent>
-            </Card>
+            </Card>}
 
-            <Card>
+            {page === "voice" && <Card>
               <CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-4" /> Voice access</CardTitle><CardDescription>Authorize a caller phone number and generate plugin pairing codes.</CardDescription></CardHeader>
               <CardContent className="space-y-4">
                 <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
@@ -268,10 +278,10 @@ export function App() {
                   <Button variant="secondary" className="w-full" disabled={!organizationId}>Generate plugin pairing code</Button>
                 </form>
               </CardContent>
-            </Card>
+            </Card>}
           </section>
 
-          <Card>
+          {page === "billing" && <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><CreditCard className="size-4" /> Billing</CardTitle><CardDescription>Free tier includes limited monthly usage. Upgrade when the team is ready for production voice operations.</CardDescription></CardHeader>
             <CardContent className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
               <div className="grid gap-4 sm:grid-cols-3">
@@ -281,9 +291,9 @@ export function App() {
               </div>
               <Button size="lg" onClick={() => void checkout().catch((e) => setNotice(e.message))} disabled={!organizationId}>Upgrade with Paddle</Button>
             </CardContent>
-          </Card>
+          </Card>}
 
-          <Card>
+          {(page === "overview" || page === "connect") && <Card>
             <CardHeader><CardTitle>Connected instances</CardTitle><CardDescription>Validate connectivity and place outbound test calls.</CardDescription></CardHeader>
             <CardContent>
               {instances.length === 0 ? <EmptyState>No Paperclip instances connected yet.</EmptyState> : <div className="grid gap-4 xl:grid-cols-2">{instances.map((instance) => <div className="rounded-3xl border bg-muted/20 p-4" key={String(instance.id)}>
@@ -300,9 +310,9 @@ export function App() {
                 </form>
               </div>)}</div>}
             </CardContent>
-          </Card>
+          </Card>}
 
-          <section className="grid gap-6 xl:grid-cols-2">
+          {page === "activity" && <section className="grid gap-6 xl:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>Recent calls</CardTitle><CardDescription>Latest inbound and outbound voice sessions.</CardDescription></CardHeader>
               <CardContent>{calls.length === 0 ? <EmptyState>No calls yet.</EmptyState> : <Table><TableHeader><TableRow><TableHead>Status</TableHead><TableHead>Route</TableHead><TableHead>Duration</TableHead></TableRow></TableHeader><TableBody>{calls.map((call) => <TableRow key={String(call.id)}><TableCell><Badge variant="outline">{String(call.status)}</Badge></TableCell><TableCell className="max-w-56 truncate">{String(call.from_number)} → {String(call.to_number)}</TableCell><TableCell>{numberValue(call.duration_seconds)}s</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
@@ -311,7 +321,7 @@ export function App() {
               <CardHeader><CardTitle>Write audit</CardTitle><CardDescription>Confirmed Paperclip mutations initiated by voice.</CardDescription></CardHeader>
               <CardContent>{audit.length === 0 ? <EmptyState>No confirmed write actions yet.</EmptyState> : <Table><TableHeader><TableRow><TableHead>Action</TableHead><TableHead>Result</TableHead><TableHead>Time</TableHead></TableRow></TableHeader><TableBody>{audit.map((row) => <TableRow key={String(row.id)}><TableCell><Badge variant="secondary">{String(row.action)}</Badge></TableCell><TableCell className="max-w-40 truncate">{String(row.result)}</TableCell><TableCell className="text-muted-foreground">{String(row.created_at)}</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
             </Card>
-          </section>
+          </section>}
         </div>
       </div>
     </div>
