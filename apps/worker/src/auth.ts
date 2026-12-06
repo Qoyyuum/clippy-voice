@@ -29,8 +29,16 @@ export function createAuth(env: WorkerEnv) {
     baseURL: env.BETTER_AUTH_URL,
     emailAndPassword: { enabled: true },
     plugins: [organization()],
-    trustedOrigins: [env.BETTER_AUTH_URL],
+    trustedOrigins: trustedOrigins(env.BETTER_AUTH_URL),
   });
+}
+
+export function trustedOrigins(baseUrl: string): string[] {
+  const origins = [baseUrl];
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(baseUrl)) {
+    origins.push("http://localhost:5173", "http://127.0.0.1:5173");
+  }
+  return [...new Set(origins)];
 }
 
 export interface AuthUser { id: string; email?: string; name?: string }

@@ -7,7 +7,7 @@ type Overview = { entitlement?: Record<string, unknown>; subscription?: Record<s
 async function api(path: string, options: RequestInit = {}) {
   const response = await fetch(path, { credentials: "include", ...options, headers: { "Content-Type": "application/json", ...(options.headers ?? {}) } });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
+  if (!response.ok) throw new Error(body.error ?? body.message ?? `Request failed (${response.status})`);
   return body;
 }
 
@@ -80,7 +80,7 @@ export function App() {
       }
       if (action === "accept") {
         await api(`/api/auth/organization/accept-invitation`, { method: "POST", body: JSON.stringify({ invitationId: data.invitationId }) });
-        setNotice("Invitation accepted. Reloading organizations…");
+        setNotice("Invitation accepted. Reloading organizations.");
         await loadOrganizations();
       }
       if (action === "pair") {
@@ -95,6 +95,7 @@ export function App() {
       await refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Request failed");
+      await refresh().catch(() => undefined);
     }
   }
 

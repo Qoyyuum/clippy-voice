@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checkUsage, freeEntitlement, getEntitlement, paidEntitlement, verifyPaddleWebhook } from "../src/billing";
 import { confirmationReducer, initialConfirmationState } from "../src/confirmation";
 import { validateTwilioSignature, conversationRelayTwiML } from "../src/twilio";
+import { trustedOrigins } from "../src/auth";
 
 function paddleHeader(body: string, secret: string, ts = 1671552777) {
   const h1 = createHmac("sha256", secret).update(`${ts}:${body}`).digest("hex");
@@ -127,5 +128,12 @@ describe("Conversation Relay caller resolution", () => {
     const { resolveRelayCallerNumber } = await import("../src/call-session");
     expect(resolveRelayCallerNumber({ direction: "outbound", from: "+15550000000", to: "+15550000001" }, {})).toBe("+15550000001");
     expect(resolveRelayCallerNumber({ direction: "inbound", from: "+15550000001", to: "+15550000000" }, {})).toBe("+15550000001");
+  });
+});
+
+describe("Better Auth trusted origins", () => {
+  it("adds Vite origins only for local worker URLs", () => {
+    expect(trustedOrigins("http://localhost:8787")).toEqual(["http://localhost:8787", "http://localhost:5173", "http://127.0.0.1:5173"]);
+    expect(trustedOrigins("https://clippy-voice.example.com")).toEqual(["https://clippy-voice.example.com"]);
   });
 });
