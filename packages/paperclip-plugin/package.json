@@ -1,0 +1,22 @@
+{
+  "name": "@clippy-voice/paperclip-plugin",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node build.mjs"
+  },
+  "dependencies": {
+    "@paperclipai/plugin-sdk": "2026.1117.0",
+    "@paperclipai/shared": "2026.1117.0",
+    "react": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

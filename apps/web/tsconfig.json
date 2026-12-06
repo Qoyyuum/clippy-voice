@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx", "types": ["vitest", "@testing-library/react"], "baseUrl": ".", "paths": { "@/*": ["./src/*"] } },
+  "include": ["src", "vite.config.ts"]
+}

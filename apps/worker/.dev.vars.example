@@ -1,0 +1,10 @@
+BETTER_AUTH_SECRET=replace-with-32-plus-random-characters
+TOKEN_ENCRYPTION_KEY_V1=replace-with-base64-32-byte-key
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=replace-me
+TWILIO_DEFAULT_FROM_NUMBER=+15551234567
+OPENAI_API_KEY=sk-replace-me
+PADDLE_CLIENT_TOKEN=test_replace_me
+PADDLE_WEBHOOK_SECRET=pdl_ntfset_replace_me
+PADDLE_API_KEY=optional_replace_me
+ENABLE_DEV_MIGRATIONS=true
