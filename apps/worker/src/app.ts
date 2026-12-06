@@ -129,13 +129,15 @@ export function createApp(env: WorkerEnv) {
     const member = c.get("member");
     const body = await c.req.json().catch(() => null) as { pin?: string; phoneNumber?: string; userId?: string; role?: string } | null;
     if (!body?.pin || !/^\d{4,8}$/.test(body.pin)) return c.json({ error: "PIN must be 4 to 8 digits" }, 400);
+    const phoneNumber = normalizeE164(body.phoneNumber);
+    if (!phoneNumber) return c.json({ error: "A valid E.164 phone number is required" }, 400);
     const targetUserId = body.userId && ["owner", "admin"].some((role) => member.role.includes(role)) ? body.userId : member.userId;
     const pinHash = await hashPin(body.pin);
     const id = newId("voice_access");
     await c.env.DB.prepare(`INSERT INTO voice_access_profiles (id, organization_id, user_id, phone_number, pin_hash, role, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(organization_id, user_id) DO UPDATE SET phone_number=excluded.phone_number, pin_hash=excluded.pin_hash, role=excluded.role, failed_attempts=0, locked_until=NULL, updated_at=excluded.updated_at`)
-      .bind(id, c.req.param("organizationId"), targetUserId, body.phoneNumber ?? null, pinHash, body.role ?? member.role, nowIso(), nowIso()).run();
+      .bind(id, c.req.param("organizationId"), targetUserId, phoneNumber, pinHash, body.role ?? member.role, nowIso(), nowIso()).run();
     return c.json({ ok: true });
   });
 
@@ -202,6 +204,9 @@ export function createApp(env: WorkerEnv) {
   app.post("/twilio/voice/outbound/:callReference", async (c) => voiceWebhook(c, "outbound", c.req.param("callReference")));
   app.post("/twilio/status", async (c) => {
     const form = await c.req.parseBody();
+    const signatureParams = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, String(value)]));
+    const validSignature = await validateTwilioSignature({ authToken: c.env.TWILIO_AUTH_TOKEN, url: c.req.url, params: signatureParams, signature: c.req.header("X-Twilio-Signature") ?? null });
+    if (!validSignature && c.env.ENABLE_DEV_MIGRATIONS !== "true") return c.text("Invalid Twilio signature", 401);
     const sid = String(form.CallSid ?? "");
     const status = String(form.CallStatus ?? "unknown");
     if (sid) await c.env.DB.prepare("UPDATE voice_calls SET status = ?, ended_at = CASE WHEN ? IN ('completed','failed','busy','no-answer','canceled') THEN COALESCE(ended_at, ?) ELSE ended_at END WHERE twilio_call_sid = ?")
@@ -231,6 +236,11 @@ export function createApp(env: WorkerEnv) {
 
   app.all("*", async (c) => c.env.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.notFound());
   return app;
+}
+
+export function normalizeE164(input: unknown): string | null {
+  const compact = String(input ?? "").replace(/[\s()\-.]/g, "");
+  return /^\+[1-9]\d{7,14}$/.test(compact) ? compact : null;
 }
 
 function parsePaperclipBaseUrl(input: string): { ok: true; value: string } | { ok: false; error: string } {
