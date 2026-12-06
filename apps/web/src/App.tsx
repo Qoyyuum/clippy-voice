@@ -26,10 +26,10 @@ function numberValue(value: unknown, fallback = 0): number {
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="space-y-1.5">
-    <Label>{label}</Label>
+  return <Label className="w-full flex-col items-start gap-1.5">
+    <span>{label}</span>
     {children}
-  </div>;
+  </Label>;
 }
 
 function EmptyState({ children }: { children: ReactNode }) {
