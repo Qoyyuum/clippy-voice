@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
+import { createBillingCheckoutToken, processPaddleEvent } from "../src/billing";
 import type { WorkerEnv } from "../src/auth";
 
 function sqliteD1() {
@@ -115,5 +116,27 @@ describe("Worker integration", () => {
     expect(accept.status).toBeLessThan(300);
     const overview = await app.fetch(new Request(`http://localhost/api/orgs/${organizationId}/overview`, { headers: { cookie: memberCookie } }), testEnv as never, {} as never);
     expect(overview.status).toBe(200);
+  });
+
+
+  it("processes Paddle subscriptions only for signed or already linked checkouts", async () => {
+    const db = sqliteD1();
+    const secret = "integration-test-secret-integration-test-secret";
+    await db.prepare("INSERT INTO organization (id, name, slug, createdAt) VALUES (?, ?, ?, ?)").bind("org_1", "Org", "org-1", 1).run();
+    const token = await createBillingCheckoutToken("org_1", secret);
+    const event = (id: string, status: string, occurredAt: string, checkoutToken = token) => ({
+      event_id: id,
+      event_type: "subscription.updated",
+      occurred_at: occurredAt,
+      data: { id: "sub_1", customer_id: "cus_1", status, custom_data: { organizationId: "org_1", checkoutToken }, items: [{ price: { id: "price_1" } }] },
+    });
+    await processPaddleEvent(db, event("evt_bad", "active", "2026-01-01T00:00:00.000Z", "forged"), secret);
+    expect(await db.prepare("SELECT * FROM billing_subscriptions WHERE organization_id = ?").bind("org_1").first()).toBeNull();
+    await processPaddleEvent(db, event("evt_active", "active", "2026-01-02T00:00:00.000Z"), secret);
+    expect((await db.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind("org_1").first() as { status: string }).status).toBe("active");
+    await processPaddleEvent(db, event("evt_stale", "past_due", "2026-01-01T00:00:00.000Z"), secret);
+    expect((await db.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind("org_1").first() as { status: string }).status).toBe("active");
+    await processPaddleEvent(db, event("evt_linked", "trialing", "2026-01-03T00:00:00.000Z", "old-secret-token"), secret);
+    expect((await db.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind("org_1").first() as { status: string }).status).toBe("trialing");
   });
 });
