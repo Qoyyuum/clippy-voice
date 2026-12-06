@@ -36,6 +36,7 @@ export class CallSession {
   private call: Record<string, unknown> | null = null;
   private instance: Record<string, unknown> | null = null;
   private startedAt = Date.now();
+  private turnIndex = 0;
   private finished = false;
 
   constructor(state: DurableObjectState, env: WorkerEnv) {
@@ -234,9 +235,9 @@ export class CallSession {
 
   private async persistTurn(speaker: string, text: string): Promise<void> {
     if (!this.call?.id) return;
-    const index = Date.now();
+    const index = ++this.turnIndex;
     await this.env.DB.prepare("INSERT INTO call_turns (id, call_id, turn_index, speaker, text, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(`turn_${index}`, this.call.id, index, speaker, text.slice(0, 4000), nowIso()).run();
+      .bind(crypto.randomUUID(), this.call.id, index, speaker, text.slice(0, 4000), nowIso()).run();
   }
 
   private async say(text: string, end = false): Promise<void> {
