@@ -209,7 +209,7 @@ export function App() {
           <div className="sticky top-6 hidden rounded-3xl border bg-card/85 p-3 shadow-sm lg:block">{navigation}</div>
         </aside>
 
-        <div className="space-y-6">
+        <div key={organizationId} className="space-y-6">
           <Card hidden={page !== "account"}>
             <CardHeader><CardTitle>Account</CardTitle><CardDescription>Sign in and choose the organization you want to manage.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
