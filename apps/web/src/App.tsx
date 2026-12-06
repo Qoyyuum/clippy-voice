@@ -1,5 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, type ReactNode } from "react";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
+import { Activity, Building2, CreditCard, KeyRound, Link2, Phone, ShieldCheck, Users, Zap } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import "./styles.css";
 
 type Overview = { entitlement?: Record<string, unknown>; subscription?: Record<string, unknown> | null; usage?: Record<string, number>; instances?: Array<Record<string, unknown>> };
@@ -9,6 +18,39 @@ async function api(path: string, options: RequestInit = {}) {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error ?? body.message ?? `Request failed (${response.status})`);
   return body;
+}
+
+function numberValue(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="space-y-1.5">
+    <Label>{label}</Label>
+    {children}
+  </div>;
+}
+
+function EmptyState({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl border border-dashed bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground">{children}</div>;
+}
+
+function UsageMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
+  const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  return <div className="space-y-2">
+    <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium">{used} / {limit}</span></div>
+    <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} /></div>
+  </div>;
+}
+
+function StatCard({ icon, label, value, detail }: { icon: ReactNode; label: string; value: string; detail: string }) {
+  return <Card size="sm" className="bg-background/80 backdrop-blur">
+    <CardContent className="flex items-center gap-3">
+      <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">{icon}</div>
+      <div><div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div><div className="text-xl font-semibold">{value}</div><div className="text-xs text-muted-foreground">{detail}</div></div>
+    </CardContent>
+  </Card>;
 }
 
 export function App() {
@@ -109,56 +151,156 @@ export function App() {
     instance?.Checkout.open({ items: [{ priceId: config.priceId, quantity: 1 }], customData: { organizationId, checkoutToken } });
   }
 
-  return <main>
-    <header>
-      <div><p className="eyebrow">Paperclip operations by phone</p><h1>Clippy Voice</h1></div>
-      <p>Multi-tenant voice AI assistant with audited, confirmed write actions.</p>
-    </header>
-    {notice && <section className="notice">{notice}</section>}
-    <section className="grid two">
-      <article><h2>Account</h2>
-        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
-        <input placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input placeholder="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <div className="row"><button onClick={() => void auth("sign-up").catch((e) => setNotice(e.message))}>Sign up</button><button onClick={() => void auth("sign-in").catch((e) => setNotice(e.message))}>Sign in</button></div>
-        <label>Organization ID<input value={organizationId} onChange={(e) => setOrganizationId(e.target.value)} placeholder="org id" /></label>
-        <form onSubmit={(e) => void createOrganization(e).catch((error) => setNotice(error.message))}><input name="orgName" placeholder="New organization name" required /><input name="orgSlug" placeholder="organization-slug" required /><button>Create organization</button></form>
-        {organizations.map((org) => <button key={String(org.id)} onClick={() => setOrganizationId(String(org.id))}>{String(org.name)}</button>)}
-        <form onSubmit={(e) => void submitForm(e)}><input type="hidden" name="action" value="invite" /><input name="inviteEmail" type="email" placeholder="member@example.com" required /><select name="inviteRole"><option value="member">member</option><option value="admin">admin</option></select><button>Invite member</button></form>
-        <form onSubmit={(e) => void submitForm(e)}><input type="hidden" name="action" value="accept" /><input name="invitationId" placeholder="Invitation ID" required /><button>Accept invitation</button></form>
-      </article>
-      <article><h2>Billing</h2>
-        <p>Free tier: one instance, five voice minutes monthly, ten confirmed writes. Upgrade for production limits and dedicated numbers.</p>
-        <pre>{JSON.stringify({ entitlement: overview?.entitlement, usage: overview?.usage }, null, 2)}</pre>
-        <button onClick={() => void checkout().catch((e) => setNotice(e.message))}>Upgrade with Paddle</button>
-      </article>
-    </section>
-    <section className="grid two">
-      <article><h2>Connect Paperclip</h2><form onSubmit={(e) => void submitForm(e)}>
-        <input type="hidden" name="action" value="connect" />
-        <input name="name" placeholder="Display name" required />
-        <input name="companyId" placeholder="Paperclip company ID" required />
-        <input name="baseUrl" placeholder="https://clippy.programmerq.dev" required />
-        <input name="token" placeholder="Paperclip API token" type="password" required />
-        <button>Connect instance</button>
-      </form></article>
-      <article><h2>Voice access</h2><form onSubmit={(e) => void submitForm(e)}>
-        <input type="hidden" name="action" value="pin" />
-        <input name="phoneNumber" placeholder="+15551234567" required />
-        <input name="pin" placeholder="4-8 digit PIN" pattern="\d{4,8}" required />
-        <button>Save voice PIN</button>
-      </form>
-      <form onSubmit={(e) => void submitForm(e)}>
-        <input type="hidden" name="action" value="pair" />
-        <input name="instanceId" placeholder="Instance ID (optional)" />
-        <button>Generate plugin pairing code</button>
-      </form></article>
-    </section>
-    <section><h2>Connected instances</h2><div className="cards">{(overview?.instances ?? []).map((instance) => <article key={String(instance.id)}>
-      <h3>{String(instance.name)}</h3><p>{String(instance.base_url)}</p><p>Status: {String(instance.status)}</p><code>{String(instance.id)}</code>
-      <form onSubmit={(e) => void submitForm(e)}><input type="hidden" name="action" value="outbound" /><input type="hidden" name="instanceId" value={String(instance.id)} /><input name="to" placeholder="+15551234567" required /><button>Place test call</button></form>
-    </article>)}</div></section>
-    <section className="grid two"><article><h2>Recent calls</h2>{calls.map((call) => <p key={String(call.id)}><strong>{String(call.status)}</strong> {String(call.from_number)} → {String(call.to_number)} ({Number(call.duration_seconds ?? 0)}s)</p>)}</article>
-    <article><h2>Write audit</h2>{audit.map((row) => <p key={String(row.id)}><strong>{String(row.action)}</strong>: {String(row.result)} at {String(row.created_at)}</p>)}</article></section>
+  const entitlement = overview?.entitlement ?? {};
+  const usage = overview?.usage ?? {};
+  const instances = overview?.instances ?? [];
+  const tier = String(entitlement.tier ?? "free");
+  const voiceSeconds = numberValue(usage.voiceSeconds);
+  const writeActions = numberValue(usage.writeActions);
+  const outboundCalls = numberValue(usage.outboundCalls);
+
+  return <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_34rem),linear-gradient(to_bottom,var(--background),color-mix(in_oklch,var(--muted)_55%,var(--background)))]">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+      <header className="overflow-hidden rounded-[2rem] border bg-card/85 shadow-sm backdrop-blur">
+        <div className="grid gap-8 p-6 md:grid-cols-[1fr_auto] md:items-end lg:p-8">
+          <div className="space-y-4">
+            <Badge variant="secondary" className="w-fit"><Zap className="size-3.5" /> Paperclip operations by phone</Badge>
+            <div className="space-y-2">
+              <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Clippy Voice</h1>
+              <p className="max-w-2xl text-balance text-muted-foreground">A multi-tenant voice AI assistant for Paperclip with organization controls, exact write confirmation, usage limits, and auditable operations.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="capitalize">{tier} plan</Badge>
+            <Badge variant="secondary"><ShieldCheck className="size-3.5" /> confirmed writes only</Badge>
+          </div>
+        </div>
+      </header>
+
+      {notice && <Alert><Activity className="size-4" /><AlertTitle>Status</AlertTitle><AlertDescription>{notice}</AlertDescription></Alert>}
+
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={<Building2 className="size-5" />} label="Instances" value={`${instances.length} / ${numberValue(entitlement.maxInstances, 1)}`} detail="Paperclip connections" />
+        <StatCard icon={<Phone className="size-5" />} label="Voice usage" value={`${Math.floor(voiceSeconds / 60)}m`} detail={`${numberValue(entitlement.maxVoiceSecondsPerMonth, 300)} seconds monthly cap`} />
+        <StatCard icon={<ShieldCheck className="size-5" />} label="Write actions" value={String(writeActions)} detail={`${numberValue(entitlement.maxWriteActionsPerMonth, 10)} confirmed monthly`} />
+        <StatCard icon={<Users className="size-5" />} label="Organizations" value={String(organizations.length)} detail="Teams you can access" />
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+        <aside className="space-y-6">
+          <Card>
+            <CardHeader><CardTitle>Account</CardTitle><CardDescription>Sign in and choose the organization you want to manage.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <Field label="Name"><Input placeholder="Ada Lovelace" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+              <Field label="Email"><Input placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+              <Field label="Password"><Input placeholder="••••••••" type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+              <div className="grid grid-cols-2 gap-2"><Button onClick={() => void auth("sign-up").catch((e) => setNotice(e.message))}>Sign up</Button><Button variant="secondary" onClick={() => void auth("sign-in").catch((e) => setNotice(e.message))}>Sign in</Button></div>
+              <Separator />
+              <form className="space-y-3" onSubmit={(e) => void createOrganization(e).catch((error) => setNotice(error.message))}>
+                <Field label="New organization"><Input name="orgName" placeholder="Acme Operations" required /></Field>
+                <Field label="Slug"><Input name="orgSlug" placeholder="acme-operations" required /></Field>
+                <Button className="w-full">Create organization</Button>
+              </form>
+              <Separator />
+              <div className="space-y-2">
+                <Label>Your organizations</Label>
+                {organizations.length === 0 ? <EmptyState>No organizations loaded yet.</EmptyState> : organizations.map((org) => <button key={String(org.id)} className={`w-full rounded-2xl border px-3 py-2 text-left text-sm transition hover:bg-muted ${String(org.id) === organizationId ? "border-primary bg-primary/10" : "bg-background"}`} onClick={() => setOrganizationId(String(org.id))} type="button"><span className="block font-medium">{String(org.name)}</span><span className="block truncate text-xs text-muted-foreground">{String(org.id)}</span></button>)}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Team access</CardTitle><CardDescription>Invite operators or accept an invitation.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
+                <input type="hidden" name="action" value="invite" />
+                <Field label="Member email"><Input name="inviteEmail" type="email" placeholder="member@example.com" required disabled={!organizationId} /></Field>
+                <Field label="Role"><select className="h-8 w-full rounded-2xl border border-transparent bg-input/50 px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30" name="inviteRole" defaultValue="member"><option value="member">member</option><option value="admin">admin</option></select></Field>
+                <Button className="w-full" disabled={!organizationId}>Invite member</Button>
+              </form>
+              <Separator />
+              <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
+                <input type="hidden" name="action" value="accept" />
+                <Field label="Invitation ID"><Input name="invitationId" placeholder="invitation id" required /></Field>
+                <Button variant="secondary" className="w-full">Accept invitation</Button>
+              </form>
+            </CardContent>
+          </Card>
+        </aside>
+
+        <div className="space-y-6">
+          <section className="grid gap-6 xl:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="size-4" /> Connect Paperclip</CardTitle><CardDescription>Connect a company-scoped Paperclip API token. Tokens are encrypted and never shown again.</CardDescription></CardHeader>
+              <CardContent><form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
+                <input type="hidden" name="action" value="connect" />
+                <Field label="Display name"><Input name="name" placeholder="Production Paperclip" required disabled={!organizationId} /></Field>
+                <Field label="Company ID"><Input name="companyId" placeholder="Paperclip company ID" required disabled={!organizationId} /></Field>
+                <Field label="Base URL"><Input name="baseUrl" placeholder="https://clippy.programmerq.dev" required disabled={!organizationId} /></Field>
+                <Field label="API token"><Input name="token" placeholder="Paperclip API token" type="password" required disabled={!organizationId} /></Field>
+                <Button className="w-full" disabled={!organizationId}>Connect instance</Button>
+              </form></CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-4" /> Voice access</CardTitle><CardDescription>Authorize a caller phone number and generate plugin pairing codes.</CardDescription></CardHeader>
+              <CardContent className="space-y-4">
+                <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
+                  <input type="hidden" name="action" value="pin" />
+                  <Field label="Phone number"><Input name="phoneNumber" placeholder="+15551234567" required disabled={!organizationId} /></Field>
+                  <Field label="PIN"><Input name="pin" placeholder="4-8 digit PIN" pattern="\d{4,8}" required disabled={!organizationId} /></Field>
+                  <Button className="w-full" disabled={!organizationId}>Save voice PIN</Button>
+                </form>
+                <Separator />
+                <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
+                  <input type="hidden" name="action" value="pair" />
+                  <Field label="Instance ID (optional)"><Input name="instanceId" placeholder="Use first connected instance" disabled={!organizationId} /></Field>
+                  <Button variant="secondary" className="w-full" disabled={!organizationId}>Generate plugin pairing code</Button>
+                </form>
+              </CardContent>
+            </Card>
+          </section>
+
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><CreditCard className="size-4" /> Billing</CardTitle><CardDescription>Free tier includes limited monthly usage. Upgrade when the team is ready for production voice operations.</CardDescription></CardHeader>
+            <CardContent className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <UsageMeter label="Voice seconds" used={voiceSeconds} limit={numberValue(entitlement.maxVoiceSecondsPerMonth, 300)} />
+                <UsageMeter label="Confirmed writes" used={writeActions} limit={numberValue(entitlement.maxWriteActionsPerMonth, 10)} />
+                <UsageMeter label="Outbound calls" used={outboundCalls} limit={numberValue(entitlement.maxOutboundCallsPerMonth, 5)} />
+              </div>
+              <Button size="lg" onClick={() => void checkout().catch((e) => setNotice(e.message))} disabled={!organizationId}>Upgrade with Paddle</Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Connected instances</CardTitle><CardDescription>Validate connectivity and place outbound test calls.</CardDescription></CardHeader>
+            <CardContent>
+              {instances.length === 0 ? <EmptyState>No Paperclip instances connected yet.</EmptyState> : <div className="grid gap-4 xl:grid-cols-2">{instances.map((instance) => <div className="rounded-3xl border bg-muted/20 p-4" key={String(instance.id)}>
+                <div className="mb-3 flex items-start justify-between gap-3"><div><h3 className="font-medium">{String(instance.name)}</h3><p className="truncate text-sm text-muted-foreground">{String(instance.base_url)}</p></div><Badge variant={String(instance.status) === "connected" ? "secondary" : "outline"}>{String(instance.status)}</Badge></div>
+                <code className="mb-3 block truncate rounded-xl bg-background px-2 py-1 text-xs text-muted-foreground">{String(instance.id)}</code>
+                <form className="flex gap-2" onSubmit={(e) => void submitForm(e)}>
+                  <input type="hidden" name="action" value="outbound" />
+                  <input type="hidden" name="instanceId" value={String(instance.id)} />
+                  <Input name="to" placeholder="+15551234567" required />
+                  <Button variant="secondary"><Phone className="size-4" /> Test call</Button>
+                </form>
+              </div>)}</div>}
+            </CardContent>
+          </Card>
+
+          <section className="grid gap-6 xl:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle>Recent calls</CardTitle><CardDescription>Latest inbound and outbound voice sessions.</CardDescription></CardHeader>
+              <CardContent>{calls.length === 0 ? <EmptyState>No calls yet.</EmptyState> : <Table><TableHeader><TableRow><TableHead>Status</TableHead><TableHead>Route</TableHead><TableHead>Duration</TableHead></TableRow></TableHeader><TableBody>{calls.map((call) => <TableRow key={String(call.id)}><TableCell><Badge variant="outline">{String(call.status)}</Badge></TableCell><TableCell className="max-w-56 truncate">{String(call.from_number)} → {String(call.to_number)}</TableCell><TableCell>{numberValue(call.duration_seconds)}s</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Write audit</CardTitle><CardDescription>Confirmed Paperclip mutations initiated by voice.</CardDescription></CardHeader>
+              <CardContent>{audit.length === 0 ? <EmptyState>No confirmed write actions yet.</EmptyState> : <Table><TableHeader><TableRow><TableHead>Action</TableHead><TableHead>Result</TableHead><TableHead>Time</TableHead></TableRow></TableHeader><TableBody>{audit.map((row) => <TableRow key={String(row.id)}><TableCell><Badge variant="secondary">{String(row.action)}</Badge></TableCell><TableCell className="max-w-40 truncate">{String(row.result)}</TableCell><TableCell className="text-muted-foreground">{String(row.created_at)}</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
+            </Card>
+          </section>
+        </div>
+      </div>
+    </div>
   </main>;
 }
