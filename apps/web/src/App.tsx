@@ -197,12 +197,12 @@ export function App() {
 
       {notice && <Alert><Activity className="size-4" /><AlertTitle>Status</AlertTitle><AlertDescription>{notice}</AlertDescription></Alert>}
 
-      {page === "overview" && <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section hidden={page !== "overview"} className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<Building2 className="size-5" />} label="Instances" value={`${instances.length} / ${numberValue(entitlement.maxInstances, 1)}`} detail="Paperclip connections" />
         <StatCard icon={<Phone className="size-5" />} label="Voice usage" value={`${Math.floor(voiceSeconds / 60)}m`} detail={`${numberValue(entitlement.maxVoiceSecondsPerMonth, 300)} seconds monthly cap`} />
         <StatCard icon={<ShieldCheck className="size-5" />} label="Write actions" value={String(writeActions)} detail={`${numberValue(entitlement.maxWriteActionsPerMonth, 10)} confirmed monthly`} />
         <StatCard icon={<Users className="size-5" />} label="Organizations" value={String(organizations.length)} detail="Teams you can access" />
-      </section>}
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
         <aside className="space-y-6">
@@ -210,7 +210,7 @@ export function App() {
         </aside>
 
         <div className="space-y-6">
-          {page === "account" && <Card>
+          <Card hidden={page !== "account"}>
             <CardHeader><CardTitle>Account</CardTitle><CardDescription>Sign in and choose the organization you want to manage.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <Field label="Name"><Input placeholder="Ada Lovelace" value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -229,9 +229,9 @@ export function App() {
                 {organizations.length === 0 ? <EmptyState>No organizations loaded yet.</EmptyState> : organizations.map((org) => <button key={String(org.id)} className={`w-full rounded-2xl border px-3 py-2 text-left text-sm transition hover:bg-muted ${String(org.id) === organizationId ? "border-primary bg-primary/10" : "bg-background"}`} onClick={() => setOrganizationId(String(org.id))} type="button"><span className="block font-medium">{String(org.name)}</span><span className="block truncate text-xs text-muted-foreground">{String(org.id)}</span></button>)}
               </div>
             </CardContent>
-          </Card>}
+          </Card>
 
-          {page === "team" && <Card>
+          <Card hidden={page !== "team"}>
             <CardHeader><CardTitle>Team access</CardTitle><CardDescription>Invite operators or accept an invitation.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
@@ -247,10 +247,10 @@ export function App() {
                 <Button variant="secondary" className="w-full">Accept invitation</Button>
               </form>
             </CardContent>
-          </Card>}
+          </Card>
 
           <section className="space-y-6">
-            {page === "connect" && <Card>
+            <Card hidden={page !== "connect"}>
               <CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="size-4" /> Connect Paperclip</CardTitle><CardDescription>Connect a company-scoped Paperclip API token. Tokens are encrypted and never shown again.</CardDescription></CardHeader>
               <CardContent><form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
                 <input type="hidden" name="action" value="connect" />
@@ -260,9 +260,9 @@ export function App() {
                 <Field label="API token"><Input name="token" placeholder="Paperclip API token" type="password" required disabled={!organizationId} /></Field>
                 <Button className="w-full" disabled={!organizationId}>Connect instance</Button>
               </form></CardContent>
-            </Card>}
+            </Card>
 
-            {page === "voice" && <Card>
+            <Card hidden={page !== "voice"}>
               <CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-4" /> Voice access</CardTitle><CardDescription>Authorize a caller phone number and generate plugin pairing codes.</CardDescription></CardHeader>
               <CardContent className="space-y-4">
                 <form className="space-y-3" onSubmit={(e) => void submitForm(e)}>
@@ -278,10 +278,10 @@ export function App() {
                   <Button variant="secondary" className="w-full" disabled={!organizationId}>Generate plugin pairing code</Button>
                 </form>
               </CardContent>
-            </Card>}
+            </Card>
           </section>
 
-          {page === "billing" && <Card>
+          <Card hidden={page !== "billing"}>
             <CardHeader><CardTitle className="flex items-center gap-2"><CreditCard className="size-4" /> Billing</CardTitle><CardDescription>Free tier includes limited monthly usage. Upgrade when the team is ready for production voice operations.</CardDescription></CardHeader>
             <CardContent className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
               <div className="grid gap-4 sm:grid-cols-3">
@@ -291,9 +291,9 @@ export function App() {
               </div>
               <Button size="lg" onClick={() => void checkout().catch((e) => setNotice(e.message))} disabled={!organizationId}>Upgrade with Paddle</Button>
             </CardContent>
-          </Card>}
+          </Card>
 
-          {(page === "overview" || page === "connect") && <Card>
+          <Card hidden={!["overview", "connect"].includes(page)}>
             <CardHeader><CardTitle>Connected instances</CardTitle><CardDescription>Validate connectivity and place outbound test calls.</CardDescription></CardHeader>
             <CardContent>
               {instances.length === 0 ? <EmptyState>No Paperclip instances connected yet.</EmptyState> : <div className="grid gap-4 xl:grid-cols-2">{instances.map((instance) => <div className="rounded-3xl border bg-muted/20 p-4" key={String(instance.id)}>
@@ -310,9 +310,9 @@ export function App() {
                 </form>
               </div>)}</div>}
             </CardContent>
-          </Card>}
+          </Card>
 
-          {page === "activity" && <section className="grid gap-6 xl:grid-cols-2">
+          <section hidden={page !== "activity"} className="grid gap-6 xl:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>Recent calls</CardTitle><CardDescription>Latest inbound and outbound voice sessions.</CardDescription></CardHeader>
               <CardContent>{calls.length === 0 ? <EmptyState>No calls yet.</EmptyState> : <Table><TableHeader><TableRow><TableHead>Status</TableHead><TableHead>Route</TableHead><TableHead>Duration</TableHead></TableRow></TableHeader><TableBody>{calls.map((call) => <TableRow key={String(call.id)}><TableCell><Badge variant="outline">{String(call.status)}</Badge></TableCell><TableCell className="max-w-56 truncate">{String(call.from_number)} → {String(call.to_number)}</TableCell><TableCell>{numberValue(call.duration_seconds)}s</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
@@ -321,7 +321,7 @@ export function App() {
               <CardHeader><CardTitle>Write audit</CardTitle><CardDescription>Confirmed Paperclip mutations initiated by voice.</CardDescription></CardHeader>
               <CardContent>{audit.length === 0 ? <EmptyState>No confirmed write actions yet.</EmptyState> : <Table><TableHeader><TableRow><TableHead>Action</TableHead><TableHead>Result</TableHead><TableHead>Time</TableHead></TableRow></TableHeader><TableBody>{audit.map((row) => <TableRow key={String(row.id)}><TableCell><Badge variant="secondary">{String(row.action)}</Badge></TableCell><TableCell className="max-w-40 truncate">{String(row.result)}</TableCell><TableCell className="text-muted-foreground">{String(row.created_at)}</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
             </Card>
-          </section>}
+          </section>
         </div>
       </div>
     </div>
