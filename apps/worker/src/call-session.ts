@@ -86,11 +86,14 @@ export class CallSession {
     this.access = await this.env.DB.prepare("SELECT * FROM voice_access_profiles WHERE organization_id = ? AND phone_number = ?")
       .bind(this.call.organization_id, from).first<Record<string, unknown>>() ?? null;
     if (!this.access) return this.say("This phone number is not registered for Clippy Voice access. Goodbye.", true);
+    const membership = await this.env.DB.prepare("SELECT id FROM member WHERE organizationId = ? AND userId = ?")
+      .bind(this.call.organization_id, this.access.user_id).first();
+    if (!membership) return this.say("This voice profile is no longer a member of the organization. Goodbye.", true);
     if (this.access.locked_until && String(this.access.locked_until) > nowIso()) return this.say("This voice profile is temporarily locked. Goodbye.", true);
     const subscription = await this.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(this.call.organization_id).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
     setTimeout(() => { if (!this.finished) void this.say("Your organization has reached the maximum duration for this call. Goodbye.", true); }, entitlement.maxCallSeconds * 1000);
-    await this.say("Welcome to Clippy Voice. Please enter or say your voice PIN.");
+    await this.say("Welcome to Clippy Voice. Please enter your voice PIN followed by the pound key, or say your voice PIN.");
   }
 
   private async handleDtmf(digit: string): Promise<void> {
@@ -101,9 +104,11 @@ export class CallSession {
       return;
     }
     if (!this.authenticated && /^\d$/.test(digit)) {
-      this.pinDigits += digit;
-      if (this.pinDigits.length >= 4) await this.verifyPinDigits();
+      this.pinDigits = `${this.pinDigits}${digit}`.slice(0, 8);
+      if (this.pinDigits.length === 8) await this.verifyPinDigits();
+      return;
     }
+    if (!this.authenticated && digit === "#" && this.pinDigits.length >= 4) await this.verifyPinDigits();
   }
 
   private async handlePrompt(text: string): Promise<void> {
@@ -114,7 +119,7 @@ export class CallSession {
         this.pinDigits = digits.slice(0, 8);
         await this.verifyPinDigits();
       } else {
-        await this.say("Please enter or say your four to eight digit voice PIN.");
+        await this.say("Please enter your four to eight digit voice PIN followed by the pound key, or say it.");
       }
       return;
     }
@@ -135,6 +140,10 @@ export class CallSession {
       const lockedUntil = failed >= 5 ? new Date(Date.now() + 15 * 60_000).toISOString() : null;
       await this.env.DB.prepare("UPDATE voice_access_profiles SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE id = ?")
         .bind(failed, lockedUntil, nowIso(), this.access?.id).run();
+      if (this.access) {
+        this.access.failed_attempts = failed;
+        this.access.locked_until = lockedUntil;
+      }
       return this.say(lockedUntil ? "Too many incorrect PIN attempts. This profile is locked for fifteen minutes. Goodbye." : "Incorrect PIN. Please try again.", Boolean(lockedUntil));
     }
     await this.env.DB.prepare("UPDATE voice_access_profiles SET failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE id = ?").bind(nowIso(), this.access?.id).run();
@@ -179,8 +188,12 @@ export class CallSession {
     if (!isWriteTool(name)) {
       const value = await executeReadTool(client, companyId, name as never, args);
       const summary = summarizeToolResult(name, value);
+      this.messages.push({ role: "assistant", content: summary });
       await this.persistTurn("assistant", summary);
       return this.say(summary);
+    }
+    if (!["owner", "admin"].some((role) => String(this.access?.role ?? "").split(",").includes(role))) {
+      return this.say("Your voice role can use read operations, but only owners and admins can confirm write actions.");
     }
     const missing = validateWritePayload(name, args);
     if (missing.length) return this.say(`I need ${missing.join(" and ")} before I can prepare that action.`);
