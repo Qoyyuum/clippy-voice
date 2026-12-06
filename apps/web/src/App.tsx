@@ -189,7 +189,7 @@ export function App() {
       <header className="flex items-center gap-3 rounded-[2rem] border bg-card/85 p-4 shadow-sm backdrop-blur">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild><Button variant="outline" size="icon" className="lg:hidden" aria-label="Open navigation"><Menu className="size-4" /></Button></SheetTrigger>
-          <SheetContent side="left" className="w-80 p-5"><SheetHeader className="mb-6"><SheetTitle>Clippy Voice</SheetTitle><SheetDescription>Paperclip operations by phone</SheetDescription></SheetHeader>{navigation}</SheetContent>
+          <SheetContent side="left" className="w-80 overflow-y-auto p-5"><SheetHeader className="mb-6"><SheetTitle>Clippy Voice</SheetTitle><SheetDescription>Paperclip operations by phone</SheetDescription></SheetHeader>{navigation}</SheetContent>
         </Sheet>
         <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><Zap className="size-4 text-primary" /><h1 className="truncate text-2xl font-semibold tracking-tight">Clippy Voice</h1></div><p className="text-sm text-muted-foreground">Audited Paperclip operations by phone</p></div>
         <Badge variant="outline" className="capitalize">{tier} plan</Badge>
