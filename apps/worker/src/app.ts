@@ -145,7 +145,7 @@ export function createApp(env: WorkerEnv) {
     await c.env.DB.prepare(`INSERT INTO voice_access_profiles (id, organization_id, user_id, phone_number, pin_hash, role, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(organization_id, user_id) DO UPDATE SET phone_number=excluded.phone_number, pin_hash=excluded.pin_hash, role=excluded.role, failed_attempts=0, locked_until=NULL, updated_at=excluded.updated_at`)
-      .bind(id, c.req.param("organizationId"), targetUserId, phoneNumber, pinHash, body.role ?? member.role, nowIso(), nowIso()).run();
+      .bind(id, c.req.param("organizationId"), targetUserId, phoneNumber, pinHash, member.role, nowIso(), nowIso()).run();
     return c.json({ ok: true });
   });
 

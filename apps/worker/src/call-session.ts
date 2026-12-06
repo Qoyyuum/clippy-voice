@@ -86,9 +86,10 @@ export class CallSession {
     this.access = await this.env.DB.prepare("SELECT * FROM voice_access_profiles WHERE organization_id = ? AND phone_number = ?")
       .bind(this.call.organization_id, from).first<Record<string, unknown>>() ?? null;
     if (!this.access) return this.say("This phone number is not registered for Clippy Voice access. Goodbye.", true);
-    const membership = await this.env.DB.prepare("SELECT id FROM member WHERE organizationId = ? AND userId = ?")
+    const membership = await this.env.DB.prepare("SELECT id, role FROM member WHERE organizationId = ? AND userId = ?")
       .bind(this.call.organization_id, this.access.user_id).first();
     if (!membership) return this.say("This voice profile is no longer a member of the organization. Goodbye.", true);
+    this.access.role = membership.role;
     if (this.access.locked_until && String(this.access.locked_until) > nowIso()) return this.say("This voice profile is temporarily locked. Goodbye.", true);
     const subscription = await this.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(this.call.organization_id).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
@@ -108,7 +109,10 @@ export class CallSession {
       if (this.pinDigits.length === 8) await this.verifyPinDigits();
       return;
     }
-    if (!this.authenticated && digit === "#" && this.pinDigits.length >= 4) await this.verifyPinDigits();
+    if (!this.authenticated && digit === "#") {
+      if (this.pinDigits.length >= 4) await this.verifyPinDigits();
+      else this.pinDigits = "";
+    }
   }
 
   private async handlePrompt(text: string): Promise<void> {
