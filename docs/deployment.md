@@ -64,6 +64,7 @@ Never commit `.dev.vars`. Set production values with `wrangler secret put` from 
 | `PADDLE_CLIENT_TOKEN` | Paddle.js client token |
 | `PADDLE_WEBHOOK_SECRET` | Paddle notification endpoint secret |
 | `PADDLE_API_KEY` | optional reserved server-side Paddle API key |
+| `PLATFORM_ADMIN_SECRET` | required for platform-operator phone-number assignment API calls |
 
 Public/non-secret vars in `wrangler.jsonc` include `BETTER_AUTH_URL`, `TWILIO_DEFAULT_FROM_NUMBER`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `PADDLE_ENVIRONMENT`, and `PADDLE_PRICE_ID`. Set `ENABLE_DEV_MIGRATIONS` only for local development; it also relaxes Twilio signature rejection for local simulation.
 
@@ -94,6 +95,7 @@ corepack pnpm wrangler secret put TWILIO_AUTH_TOKEN
 corepack pnpm wrangler secret put OPENAI_API_KEY
 corepack pnpm wrangler secret put PADDLE_CLIENT_TOKEN
 corepack pnpm wrangler secret put PADDLE_WEBHOOK_SECRET
+corepack pnpm wrangler secret put PLATFORM_ADMIN_SECRET
 corepack pnpm wrangler deploy
 ```
 
@@ -114,7 +116,7 @@ Manual platform-operator flow for the hackathon:
 1. Buy or choose a voice number in the upgraded Twilio account.
 2. Set its voice webhook to `POST https://<worker-host>/twilio/voice/incoming`.
 3. Set the status callback to `POST https://<worker-host>/twilio/status`.
-4. In the dashboard, assign that number to a paid organization with `/phone-numbers/assign` once the dashboard form is added, or insert/API it directly for the demo.
+4. In the dashboard, assign that number to a paid organization by calling `/api/orgs/:organizationId/phone-numbers/assign` with the `x-platform-admin` header; organization admins cannot claim arbitrary Twilio numbers themselves.
 5. Free organizations use `TWILIO_DEFAULT_FROM_NUMBER` for limited outbound test/demo calls and do not receive dedicated inbound numbers.
 
 Conversation Relay uses the `<Connect><ConversationRelay>` TwiML returned by those routes and opens `wss://<worker-host>/twilio/conversation-relay/<callReference>`.

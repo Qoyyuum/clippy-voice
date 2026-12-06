@@ -19,6 +19,7 @@ export interface WorkerEnv {
   PADDLE_PRICE_ID?: string;
   PADDLE_WEBHOOK_SECRET?: string;
   ENABLE_DEV_MIGRATIONS?: string;
+  PLATFORM_ADMIN_SECRET?: string;
 }
 
 export function createAuth(env: WorkerEnv) {

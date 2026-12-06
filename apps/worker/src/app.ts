@@ -78,6 +78,12 @@ export function createApp(env: WorkerEnv) {
     const subscription = await c.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(organizationId).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
     if (await countInstances(c.env.DB, organizationId) >= entitlement.maxInstances) return c.json({ error: "Instance limit reached" }, 402);
+    const validationClient = new PaperclipClient({ baseUrl: parsed.value, token: body.token, timeoutMs: 6000 });
+    try {
+      await validationClient.listAgents(body.companyId);
+    } catch {
+      return c.json({ error: "Paperclip connection or company access validation failed" }, 400);
+    }
     const encryptedToken = await encryptSecret(body.token, c.env.TOKEN_ENCRYPTION_KEY_V1);
     const row = await insertInstance(c.env.DB, { organizationId, companyId: body.companyId, name: body.name, baseUrl: parsed.value, encryptedToken, userId: member.userId });
     const client = new PaperclipClient({ baseUrl: parsed.value, token: body.token, timeoutMs: 6000 });
@@ -142,6 +148,7 @@ export function createApp(env: WorkerEnv) {
   });
 
   app.post("/api/orgs/:organizationId/phone-numbers/assign", async (c) => {
+    if (!c.env.PLATFORM_ADMIN_SECRET || c.req.header("x-platform-admin") !== c.env.PLATFORM_ADMIN_SECRET) return c.json({ error: "Platform operator credentials required" }, 403);
     requireAdmin(c.get("member"));
     const organizationId = c.req.param("organizationId");
     const body = await c.req.json().catch(() => null) as { phoneNumber?: string; twilioSid?: string; instanceId?: string; kind?: string } | null;

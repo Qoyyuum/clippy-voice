@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { WorkerEnv } from "../src/auth";
 
@@ -69,6 +69,7 @@ describe("Worker integration", () => {
     expect(overview.status).toBe(200);
     const crossTenant = await app.fetch(new Request("http://localhost/api/orgs/org_other/overview", { headers: { cookie: cookie! } }), testEnv as never, {} as never);
     expect(crossTenant.status).toBe(403);
+    vi.stubGlobal("fetch", async () => new Response("[]", { status: 200 }));
     const instanceResponse = await app.fetch(new Request(`http://localhost/api/orgs/${organizationId}/instances`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie: cookie! },
@@ -78,6 +79,7 @@ describe("Worker integration", () => {
     const instanceBody = await instanceResponse.json() as { instance: Record<string, unknown> };
     expect(JSON.stringify(instanceBody)).not.toContain("paperclip-secret");
     expect(instanceBody.instance.encrypted_token).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 
 

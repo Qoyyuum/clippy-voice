@@ -99,6 +99,7 @@ export function App() {
   }
 
   async function checkout() {
+    if (!organizationId) return setNotice("Select or create an organization before upgrading.");
     const config = await api("/api/billing/public-config");
     if (!config.clientToken || !config.priceId) return setNotice("Paddle is not configured yet.");
     const instance = paddle ?? await initializePaddle({ environment: config.environment, token: config.clientToken });
