@@ -1,5 +1,5 @@
 import { monthKey, newId, nowIso } from "@clippy-voice/shared";
-import type { UsageCounter } from "./billing";
+import type { Entitlement, UsageCounter, UsageDecision } from "./billing";
 
 export interface PaperclipInstanceRow {
   id: string;
@@ -35,6 +35,18 @@ export async function recordUsage(db: D1Database, organizationId: string, month:
       outbound_calls = outbound_calls + excluded.outbound_calls,
       updated_at = excluded.updated_at`)
     .bind(organizationId, month, delta.voiceSeconds ?? 0, delta.writeActions ?? 0, delta.outboundCalls ?? 0, nowIso()).run();
+}
+
+
+export async function consumeUsage(db: D1Database, organizationId: string, month: string, entitlement: Entitlement, action: "outbound_call"): Promise<UsageDecision> {
+  await recordUsage(db, organizationId, month, { outboundCalls: 1 });
+  const usage = await getUsage(db, organizationId, month);
+  const exceeded = usage.outboundCalls > entitlement.maxOutboundCallsPerMonth;
+  if (exceeded) {
+    await recordUsage(db, organizationId, month, { outboundCalls: -1 });
+    return { allowed: false, reason: "Monthly outbound call limit reached" };
+  }
+  return { allowed: true };
 }
 
 export async function insertInstance(db: D1Database, input: { organizationId: string; companyId: string; name: string; baseUrl: string; encryptedToken: string; userId: string }): Promise<PaperclipInstanceRow> {

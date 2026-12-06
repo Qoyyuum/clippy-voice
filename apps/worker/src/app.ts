@@ -4,7 +4,7 @@ import { decryptSecret, encryptSecret, hashPin, monthKey, newId, nowIso } from "
 import { PaperclipClient } from "@clippy-voice/paperclip-client";
 import { createAuth, requireAdmin, requireMember, type WorkerEnv } from "./auth";
 import { checkUsage, createBillingCheckoutToken, getEntitlement, processPaddleEvent, verifyPaddleWebhook } from "./billing";
-import { countInstances, getInstance, getUsage, insertInstance, listInstances, publicInstance, recordUsage } from "./db";
+import { consumeUsage, countInstances, getInstance, getUsage, insertInstance, listInstances, publicInstance, recordUsage } from "./db";
 import { conversationRelayTwiML, validateTwilioSignature } from "./twilio";
 import { schemaSql } from "./schema-sql";
 
@@ -190,8 +190,7 @@ export function createApp(env: WorkerEnv) {
     if (!instance) return c.json({ error: "Instance not found" }, 404);
     const subscription = await c.env.DB.prepare("SELECT status FROM billing_subscriptions WHERE organization_id = ?").bind(organizationId).first<Record<string, string>>();
     const entitlement = getEntitlement(subscription?.status);
-    const usage = await getUsage(c.env.DB, organizationId, monthKey());
-    const decision = checkUsage(entitlement, usage, "outbound_call");
+    const decision = await consumeUsage(c.env.DB, organizationId, monthKey(), entitlement, "outbound_call");
     if (!decision.allowed) return c.json({ error: decision.reason }, 402);
     const callId = newId("call");
     await c.env.DB.prepare("INSERT INTO voice_calls (id, organization_id, instance_id, direction, from_number, to_number, status, started_at) VALUES (?, ?, ?, 'outbound', ?, ?, 'queued', ?)")
@@ -202,10 +201,13 @@ export function createApp(env: WorkerEnv) {
       headers: { Authorization: `Basic ${btoa(`${c.env.TWILIO_ACCOUNT_SID}:${c.env.TWILIO_AUTH_TOKEN}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ To: body.to, From: c.env.TWILIO_DEFAULT_FROM_NUMBER, Url: callbackUrl, StatusCallback: new URL("/twilio/status", c.env.BETTER_AUTH_URL).toString() }),
     });
-    if (!response.ok) return c.json({ error: "Twilio outbound call creation failed" }, 502);
+    if (!response.ok) {
+      await recordUsage(c.env.DB, organizationId, monthKey(), { outboundCalls: -1 });
+      await c.env.DB.prepare("UPDATE voice_calls SET status = ? WHERE id = ?").bind("failed", callId).run();
+      return c.json({ error: "Twilio outbound call creation failed" }, 502);
+    }
     const twilioCall = await response.json() as { sid?: string };
     await c.env.DB.prepare("UPDATE voice_calls SET twilio_call_sid = ?, status = 'ringing' WHERE id = ?").bind(twilioCall.sid ?? null, callId).run();
-    await recordUsage(c.env.DB, organizationId, monthKey(), { outboundCalls: 1 });
     return c.json({ callId, twilioCallSid: twilioCall.sid }, 201);
   });
 
