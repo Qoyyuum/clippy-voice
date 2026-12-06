@@ -141,6 +141,16 @@ export function App() {
     }
   }
 
+  async function copyInstanceId(instanceId: string) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(instanceId);
+      setNotice("Instance ID copied.");
+    } catch {
+      setNotice("Clipboard unavailable. Select the instance ID field and copy it manually.");
+    }
+  }
+
   async function checkout() {
     if (!organizationId) return setNotice("Select or create an organization before upgrading.");
     const config = await api("/api/billing/public-config");
@@ -280,7 +290,7 @@ export function App() {
                 <div className="mb-3 flex items-start justify-between gap-3"><div><h3 className="font-medium">{String(instance.name)}</h3><p className="truncate text-sm text-muted-foreground">{String(instance.base_url)}</p></div><Badge variant={String(instance.status) === "connected" ? "secondary" : "outline"}>{String(instance.status)}</Badge></div>
                 <div className="mb-3 flex gap-2">
                   <Input readOnly value={String(instance.id)} className="font-mono text-xs" aria-label="Instance ID" />
-                  <Button type="button" variant="outline" size="icon" aria-label="Copy instance ID" onClick={() => void navigator.clipboard?.writeText(String(instance.id))}><Copy className="size-4" /></Button>
+                  <Button type="button" variant="outline" size="icon" aria-label="Copy instance ID" onClick={() => void copyInstanceId(String(instance.id))}><Copy className="size-4" /></Button>
                 </div>
                 <form className="flex gap-2" onSubmit={(e) => void submitForm(e)}>
                   <input type="hidden" name="action" value="outbound" />
