@@ -53,6 +53,7 @@ describe("voice write confirmation", () => {
       { type: "speech", text: "cancel" },
       { type: "timeout" },
       { type: "interrupted" },
+      { type: "dtmf", digit: "2" },
     ] as const) {
       expect(confirmationReducer(pending, event).status).toBe("cancelled");
     }

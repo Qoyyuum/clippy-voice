@@ -14,6 +14,7 @@ export function confirmationReducer(state: ConfirmationState, event: Confirmatio
   if (event.type === "propose") return { status: "awaiting_confirmation", action: event.action, payload: event.payload, prompt: event.prompt };
   if (state.status !== "awaiting_confirmation") return state;
   if (event.type === "dtmf" && event.digit === "1") return { status: "confirmed", action: state.action, payload: state.payload };
+  if (event.type === "dtmf") return { status: "cancelled", reason: "dtmf_cancelled" };
   if (event.type === "speech" && event.text.trim().toLowerCase() === "confirm") return { status: "confirmed", action: state.action, payload: state.payload };
   if (event.type === "speech") return { status: "cancelled", reason: event.text.trim().toLowerCase() === "cancel" ? "caller_cancelled" : "confirmation_not_exact" };
   if (event.type === "timeout") return { status: "cancelled", reason: "confirmation_timeout" };
