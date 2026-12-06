@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { decryptSecret, encryptSecret, hashPin, monthKey, newId, nowIso } from "@clippy-voice/shared";
 import { PaperclipClient } from "@clippy-voice/paperclip-client";
 import { createAuth, requireAdmin, requireMember, type WorkerEnv } from "./auth";
-import { checkUsage, getEntitlement, processPaddleEvent, verifyPaddleWebhook } from "./billing";
+import { checkUsage, createBillingCheckoutToken, getEntitlement, processPaddleEvent, verifyPaddleWebhook } from "./billing";
 import { countInstances, getInstance, getUsage, insertInstance, listInstances, publicInstance, recordUsage } from "./db";
 import { conversationRelayTwiML, validateTwilioSignature } from "./twilio";
 import { schemaSql } from "./schema-sql";
@@ -27,7 +27,7 @@ export function createApp(env: WorkerEnv) {
     const raw = await c.req.text();
     const verification = await verifyPaddleWebhook(raw, c.req.header("Paddle-Signature") ?? null, c.env.PADDLE_WEBHOOK_SECRET, Math.floor(Date.now() / 1000), 300);
     if (!verification.valid || !verification.event) return c.json({ error: verification.reason }, 401);
-    const result = await processPaddleEvent(c.env.DB, verification.event);
+    const result = await processPaddleEvent(c.env.DB, verification.event, c.env.BETTER_AUTH_SECRET);
     return c.json({ ok: true, duplicate: result.duplicate });
   });
 
@@ -64,6 +64,8 @@ export function createApp(env: WorkerEnv) {
     const usage = await getUsage(c.env.DB, organizationId, monthKey());
     return c.json({ entitlement: getEntitlement(subscription?.status as string | undefined), subscription: subscription ?? null, usage, instances: (await listInstances(c.env.DB, organizationId)).map(publicInstance) });
   });
+
+  app.get("/api/orgs/:organizationId/billing/checkout-token", async (c) => c.json({ checkoutToken: await createBillingCheckoutToken(c.req.param("organizationId"), c.env.BETTER_AUTH_SECRET) }));
 
   app.get("/api/orgs/:organizationId/instances", async (c) => c.json({ instances: (await listInstances(c.env.DB, c.req.param("organizationId"))).map(publicInstance) }));
 

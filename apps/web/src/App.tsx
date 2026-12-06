@@ -104,7 +104,8 @@ export function App() {
     if (!config.clientToken || !config.priceId) return setNotice("Paddle is not configured yet.");
     const instance = paddle ?? await initializePaddle({ environment: config.environment, token: config.clientToken });
     setPaddle(instance);
-    instance?.Checkout.open({ items: [{ priceId: config.priceId, quantity: 1 }], customData: { organizationId } });
+    const { checkoutToken } = await api(`/api/orgs/${organizationId}/billing/checkout-token`);
+    instance?.Checkout.open({ items: [{ priceId: config.priceId, quantity: 1 }], customData: { organizationId, checkoutToken } });
   }
 
   return <main>

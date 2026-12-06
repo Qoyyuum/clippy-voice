@@ -83,18 +83,31 @@ export async function verifyPaddleWebhook(rawBody: string, header: string | null
     return { valid: false, reason: "invalid JSON body" };
   }
 }
-export async function processPaddleEvent(db: D1Database, event: PaddleEvent): Promise<{ duplicate: boolean }> {
+export async function createBillingCheckoutToken(organizationId: string, secret: string): Promise<string> {
+  return hmacSha256Hex(secret, `billing-checkout:${organizationId}`);
+}
+
+export async function processPaddleEvent(db: D1Database, event: PaddleEvent, checkoutSecret?: string): Promise<{ duplicate: boolean }> {
   const eventId = event.event_id;
   if (!eventId) throw new Error("Paddle event missing event_id");
   const existing = await db.prepare("SELECT event_id FROM billing_events WHERE event_id = ?").bind(eventId).first();
   if (existing) return { duplicate: true };
   const data = event.data ?? {};
   const organizationId = data.custom_data?.organizationId ?? data.custom_data?.organization_id;
-  if (event.event_type?.startsWith("subscription.") && organizationId) {
+  const checkoutToken = (data.custom_data as Record<string, unknown> | undefined)?.checkoutToken ?? (data.custom_data as Record<string, unknown> | undefined)?.checkout_token;
+  const validCheckout = Boolean(organizationId && checkoutSecret && checkoutToken && safeEqual(String(checkoutToken), await createBillingCheckoutToken(String(organizationId), checkoutSecret)));
+  if (event.event_type?.startsWith("subscription.") && organizationId && validCheckout) {
+    const occurredAt = event.occurred_at ?? new Date().toISOString();
+    const existingSubscription = await db.prepare("SELECT updated_at FROM billing_subscriptions WHERE organization_id = ?").bind(organizationId).first<Record<string, string>>();
+    if (existingSubscription?.updated_at && existingSubscription.updated_at > occurredAt) {
+      await db.prepare("INSERT INTO billing_events (event_id, event_type, payload, processed_at) VALUES (?, ?, ?, ?)")
+        .bind(eventId, event.event_type ?? "unknown", JSON.stringify(event), new Date().toISOString()).run();
+      return { duplicate: false };
+    }
     await db.prepare(`INSERT INTO billing_subscriptions (organization_id, paddle_subscription_id, paddle_customer_id, status, price_id, current_period_end, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(organization_id) DO UPDATE SET paddle_subscription_id=excluded.paddle_subscription_id, paddle_customer_id=excluded.paddle_customer_id, status=excluded.status, price_id=excluded.price_id, current_period_end=excluded.current_period_end, updated_at=excluded.updated_at`)
-      .bind(organizationId, data.id ?? null, data.customer_id ?? null, data.status ?? "unknown", data.items?.[0]?.price?.id ?? null, null, new Date().toISOString()).run();
+      .bind(organizationId, data.id ?? null, data.customer_id ?? null, data.status ?? "unknown", data.items?.[0]?.price?.id ?? null, null, occurredAt).run();
   }
   await db.prepare("INSERT INTO billing_events (event_id, event_type, payload, processed_at) VALUES (?, ?, ?, ?)")
     .bind(eventId, event.event_type ?? "unknown", JSON.stringify(event), new Date().toISOString()).run();
