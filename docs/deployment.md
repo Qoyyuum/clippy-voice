@@ -127,7 +127,7 @@ Conversation Relay uses the `<Connect><ConversationRelay>` TwiML returned by tho
 2. In Clippy Voice, create an organization, connect the Paperclip instance with company ID, HTTPS base URL, and token.
 3. Generate a pairing code.
 4. Install the free `@clippy-voice/paperclip-plugin` package in Paperclip, configure the SaaS URL and pairing code, and complete pairing from its page.
-5. Save each caller's E.164 phone number and 4–8 digit PIN in Voice access.
+5. Save each caller's E.164 phone number and 4–8 digit PIN in Voice access. Keypad entry ends with `#`; speech can say the PIN.
 6. Place an outbound test call from the instance card.
 
 The Paperclip token is AES-GCM encrypted before storage. It is never returned to the browser and is not included in LLM prompts.
