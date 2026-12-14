@@ -69,7 +69,10 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
         return;
       }
       messages.push({ role: "assistant", content: result.content });
-      const farewell = /^(?:please\s+)?(?:goodbye|bye|hang up|end the call)[.!\s]*$/i.test(prompt);
+      const normalizedPrompt = prompt.toLowerCase().replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim();
+      const asksAboutFarewell = /\b(how|what|why|when|where|who|say|tell|translate|mean|spell|pronounce)\b/.test(normalizedPrompt);
+      const negatesFarewell = /\b(don't|do not|not)\s+(goodbye|hang up|end the call)\b/.test(normalizedPrompt);
+      const farewell = !asksAboutFarewell && !negatesFarewell && /(?:^|\s)(?:please\s+)?(?:goodbye|bye|hang up|end the call)(?:\s+please)?$/.test(normalizedPrompt);
       say(result.content, farewell);
     })().catch(() => {
       server.send(JSON.stringify({ type: "text", token: "I hit an internal error. Please try again.", last: true, interruptible: true, preemptible: true }));
