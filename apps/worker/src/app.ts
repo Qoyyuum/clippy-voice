@@ -6,6 +6,7 @@ import { createAuth, requireAdmin, requireMember, type WorkerEnv } from "./auth"
 import { checkUsage, createBillingCheckoutToken, getEntitlement, processPaddleEvent, verifyPaddleWebhook } from "./billing";
 import { consumeUsage, countInstances, getInstance, getUsage, insertInstance, listInstances, publicInstance, recordUsage } from "./db";
 import { conversationRelayTwiML, validateTwilioSignature } from "./twilio";
+import { demoRelayWebSocket, demoVoiceWebhook } from "./demo-voice";
 import { schemaSql } from "./schema-sql";
 
 type Variables = { user: { id: string }; member: { id: string; organizationId: string; userId: string; role: string } };
@@ -220,6 +221,8 @@ export function createApp(env: WorkerEnv) {
 
   app.post("/twilio/voice/incoming", async (c) => voiceWebhook(c, "inbound"));
   app.post("/twilio/voice/outbound/:callReference", async (c) => voiceWebhook(c, "outbound", c.req.param("callReference")));
+  app.post("/twilio/voice/demo", demoVoiceWebhook);
+  app.get("/twilio/demo-relay", demoRelayWebSocket);
   app.post("/twilio/status", async (c) => {
     const form = await c.req.parseBody();
     const signatureParams = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, String(value)]));

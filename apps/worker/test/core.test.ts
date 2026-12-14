@@ -103,6 +103,23 @@ describe("LLM voice tool definitions", () => {
       model: "test-model",
     });
   });
+  it("can omit Paperclip tools for the basic demo agent", async () => {
+    const { OpenAiCompatibleLlmClient } = await import("../src/llm");
+    let payload: any;
+    const client = new OpenAiCompatibleLlmClient({
+      apiKey: "key",
+      baseUrl: "https://example.test/v1",
+      model: "model",
+      includeTools: false,
+      fetchImpl: async (_url, init) => {
+        payload = JSON.parse(String(init?.body ?? "{}"));
+        return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }));
+      },
+    });
+    await client.complete([{ role: "user", content: "hello" }]);
+    expect(payload.tools).toBeUndefined();
+    expect(payload.tool_choice).toBeUndefined();
+  });
 });
 
 describe("Paperclip voice read mapping", () => {

@@ -49,7 +49,7 @@ export function llmConfig(env: LlmEnvironment): { apiKey?: string; baseUrl?: str
 }
 
 export class OpenAiCompatibleLlmClient {
-  constructor(private readonly options: { apiKey?: string; baseUrl?: string; model?: string; fetchImpl?: typeof fetch }) {}
+  constructor(private readonly options: { apiKey?: string; baseUrl?: string; model?: string; fetchImpl?: typeof fetch; includeTools?: boolean }) {}
 
   async complete(messages: LlmMessage[]): Promise<LlmResult> {
     if (!this.options.apiKey) return { type: "message", content: "The voice model is not configured yet. Please add an OpenRouter or OpenAI-compatible API key." };
@@ -61,8 +61,10 @@ export class OpenAiCompatibleLlmClient {
       body: JSON.stringify({
         model: this.options.model ?? "gpt-4.1-mini",
         messages,
-        tools: voiceToolDefinitions.map((tool) => ({ type: "function", function: tool.function })),
-        tool_choice: "auto",
+        ...(this.options.includeTools === false ? {} : {
+          tools: voiceToolDefinitions.map((tool) => ({ type: "function", function: tool.function })),
+          tool_choice: "auto",
+        }),
         temperature: 0.2,
       }),
     });

@@ -84,7 +84,7 @@ cd apps/worker
 corepack pnpm wrangler d1 create clippy-voice
 ```
 
-Copy the returned `database_id` into `wrangler.jsonc`, then:
+Copy the returned `database_id` into the `env.production` D1 binding in `wrangler.jsonc`, then:
 
 ```sh
 corepack pnpm --filter web build
@@ -98,7 +98,7 @@ corepack pnpm wrangler secret put OPENROUTER_API_KEY
 corepack pnpm wrangler secret put PADDLE_CLIENT_TOKEN
 corepack pnpm wrangler secret put PADDLE_WEBHOOK_SECRET
 corepack pnpm wrangler secret put PLATFORM_ADMIN_SECRET
-corepack pnpm wrangler deploy
+corepack pnpm wrangler deploy --env production
 ```
 
 Set production `BETTER_AUTH_URL` to the deployed HTTPS Worker/custom-domain URL before deploying.
@@ -110,6 +110,9 @@ Set production `BETTER_AUTH_URL` to the deployed HTTPS Worker/custom-domain URL 
 3. Create a notification destination pointing to `https://<worker-host>/api/webhooks/paddle` and subscribe to `subscription.activated`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `subscription.paused`, and payment-failure events you want mirrored.
 4. Save the endpoint secret as `PADDLE_WEBHOOK_SECRET`.
 5. Paddle checkout sends `organizationId` in checkout custom data; webhooks use it to mirror subscription state. Verify this field name in the live Paddle event and adjust `processPaddleEvent` if your checkout serializes it differently.
+
+
+For a minimal Twilio/OpenRouter voice test before Paperclip is running, configure a Twilio number voice webhook as `POST https://<worker-host>/twilio/voice/demo`. That endpoint uses the standalone demo Conversation Relay agent and does not require a Paperclip instance or voice PIN. The production inbound agent remains `POST https://<worker-host>/twilio/voice/incoming`.
 
 ## Twilio setup
 
