@@ -85,7 +85,7 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
       const endToken = "[[END_CALL]]";
       const trimmedContent = result.content.trimEnd();
       const normalizedPrompt = prompt.toLowerCase().replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim();
-      const farewell = trimmedContent.endsWith(endToken) || explicitFarewellCommands.has(normalizedPrompt);
+      const farewell = trimmedContent.endsWith(endToken) || (!prompt.includes("?") && explicitFarewellCommands.has(normalizedPrompt));
       const spokenContent = trimmedContent.endsWith(endToken) ? trimmedContent.slice(0, -endToken.length).trimEnd() : result.content;
       messages.push({ role: "assistant", content: spokenContent });
       say(spokenContent || "Goodbye.", farewell);
