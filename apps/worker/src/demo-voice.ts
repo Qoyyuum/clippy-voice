@@ -9,6 +9,20 @@ interface RelayMessage {
   last?: boolean;
 }
 
+const explicitFarewellCommands = new Set([
+  "goodbye",
+  "bye",
+  "bye bye",
+  "thanks goodbye",
+  "thank you goodbye",
+  "hang up",
+  "hang up please",
+  "please hang up",
+  "end the call",
+  "end the call please",
+  "please end the call",
+]);
+
 export async function demoVoiceWebhook(c: Context<{ Bindings: WorkerEnv }>): Promise<Response> {
   const form = await c.req.parseBody();
   const params = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, String(value)]));
@@ -70,8 +84,9 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
       }
       const endToken = "[[END_CALL]]";
       const trimmedContent = result.content.trimEnd();
-      const farewell = trimmedContent.endsWith(endToken);
-      const spokenContent = farewell ? trimmedContent.slice(0, -endToken.length).trimEnd() : result.content;
+      const normalizedPrompt = prompt.toLowerCase().replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim();
+      const farewell = trimmedContent.endsWith(endToken) || explicitFarewellCommands.has(normalizedPrompt);
+      const spokenContent = trimmedContent.endsWith(endToken) ? trimmedContent.slice(0, -endToken.length).trimEnd() : result.content;
       messages.push({ role: "assistant", content: spokenContent });
       say(spokenContent || "Goodbye.", farewell);
     })().catch(() => {
