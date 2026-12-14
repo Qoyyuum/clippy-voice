@@ -56,7 +56,7 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
       if (!prompt) return;
       messages.push({ role: "user", content: prompt });
       const llm = new OpenAiCompatibleLlmClient({ ...llmConfig(c.env), includeTools: false });
-      const result = await llm.complete(messages.slice(-9));
+      const result = await llm.complete([messages[0], ...messages.slice(1).slice(-8)]);
       if (result.type === "tool_calls") {
         say("I am only configured for basic conversation right now.");
         return;
