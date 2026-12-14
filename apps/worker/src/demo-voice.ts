@@ -38,7 +38,7 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
   let completedTurns = 0;
   const messages: LlmMessage[] = [{
     role: "system",
-    content: "You are Clippy Voice Demo, a concise and friendly phone assistant. Answer in short spoken sentences. Do not claim access to Paperclip or any external system. If the caller says goodbye, end the call politely.",
+    content: "You are Clippy Voice Demo, a concise and friendly phone assistant. Answer in short spoken sentences. Do not claim access to Paperclip or any external system. If the caller clearly and directly says farewell or asks to end the call, end your reply with the exact token [[END_CALL]]. Never use that token when the caller only mentions farewells, asks a question about ending the call, or says they are not ready to end it.",
   }];
 
   const say = (text: string, end = false) => {
@@ -68,12 +68,12 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
         say("I am only configured for basic conversation right now.");
         return;
       }
-      messages.push({ role: "assistant", content: result.content });
-      const normalizedPrompt = prompt.toLowerCase().replace(/[,.!?]+/g, " ").replace(/\s+/g, " ").trim();
-      const asksAboutFarewell = /\b(how|what|why|when|where|who|say|tell|translate|mean|spell|pronounce)\b/.test(normalizedPrompt);
-      const negatesFarewell = /\b(don't|do not|not)\s+(goodbye|hang up|end the call)\b/.test(normalizedPrompt);
-      const farewell = !asksAboutFarewell && !negatesFarewell && /(?:^|\s)(?:please\s+)?(?:goodbye|bye|hang up|end the call)(?:\s+please)?$/.test(normalizedPrompt);
-      say(result.content, farewell);
+      const endToken = "[[END_CALL]]";
+      const trimmedContent = result.content.trimEnd();
+      const farewell = trimmedContent.endsWith(endToken);
+      const spokenContent = farewell ? trimmedContent.slice(0, -endToken.length).trimEnd() : result.content;
+      messages.push({ role: "assistant", content: spokenContent });
+      say(spokenContent || "Goodbye.", farewell);
     })().catch(() => {
       server.send(JSON.stringify({ type: "text", token: "I hit an internal error. Please try again.", last: true, interruptible: true, preemptible: true }));
     });
