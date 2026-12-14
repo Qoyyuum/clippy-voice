@@ -90,6 +90,36 @@ describe("LLM voice tool definitions", () => {
     const { voiceToolDefinitions } = await import("../src/llm");
     expect(JSON.stringify(voiceToolDefinitions)).not.toMatch(/terminate_agent|delete_issue|rotate|permission|billing/);
   });
+  it("prefers grouped OpenRouter configuration and falls back to OpenAI-compatible configuration", async () => {
+    const { llmConfig } = await import("../src/llm");
+    expect(llmConfig({ OPENROUTER_API_KEY: "or-key" })).toMatchObject({
+      apiKey: "or-key",
+      baseUrl: "https://openrouter.ai/api/v1",
+      model: "openai/gpt-4o-mini",
+    });
+    expect(llmConfig({ OPENAI_API_KEY: "openai-key", OPENAI_BASE_URL: "https://example.test/v1", OPENAI_MODEL: "test-model" })).toEqual({
+      apiKey: "openai-key",
+      baseUrl: "https://example.test/v1",
+      model: "test-model",
+    });
+  });
+  it("can omit Paperclip tools for the basic demo agent", async () => {
+    const { OpenAiCompatibleLlmClient } = await import("../src/llm");
+    let payload: any;
+    const client = new OpenAiCompatibleLlmClient({
+      apiKey: "key",
+      baseUrl: "https://example.test/v1",
+      model: "model",
+      includeTools: false,
+      fetchImpl: async (_url, init) => {
+        payload = JSON.parse(String(init?.body ?? "{}"));
+        return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }));
+      },
+    });
+    await client.complete([{ role: "user", content: "hello" }]);
+    expect(payload.tools).toBeUndefined();
+    expect(payload.tool_choice).toBeUndefined();
+  });
 });
 
 describe("Paperclip voice read mapping", () => {

@@ -60,13 +60,14 @@ Never commit `.dev.vars`. Set production values with `wrangler secret put` from 
 | `TOKEN_ENCRYPTION_KEY_V1` | base64-encoded 32-byte AES-GCM key for Paperclip tokens |
 | `TWILIO_ACCOUNT_SID` | platform Twilio account SID |
 | `TWILIO_AUTH_TOKEN` | validates inbound signatures and creates outbound calls |
-| `OPENAI_API_KEY` | OpenAI-compatible LLM key |
+| `OPENROUTER_API_KEY` | preferred OpenRouter LLM key for the voice agent |
+| `OPENAI_API_KEY` | optional fallback OpenAI-compatible LLM key |
 | `PADDLE_CLIENT_TOKEN` | Paddle.js client token |
 | `PADDLE_WEBHOOK_SECRET` | Paddle notification endpoint secret |
 | `PADDLE_API_KEY` | optional reserved server-side Paddle API key |
 | `PLATFORM_ADMIN_SECRET` | required for platform-operator phone-number assignment API calls |
 
-Public/non-secret vars in `wrangler.jsonc` include `BETTER_AUTH_URL`, `TWILIO_DEFAULT_FROM_NUMBER`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `PADDLE_ENVIRONMENT`, and `PADDLE_PRICE_ID`. Set `ENABLE_DEV_MIGRATIONS` only for local development; it also relaxes Twilio signature rejection for local simulation.
+Public/non-secret vars in `wrangler.jsonc` include `BETTER_AUTH_URL`, `TWILIO_DEFAULT_FROM_NUMBER`, `OPENROUTER_BASE_URL`, `OPENROUTER_MODEL`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `PADDLE_ENVIRONMENT`, and `PADDLE_PRICE_ID`. If `OPENROUTER_API_KEY` is set, the voice agent uses the OpenRouter base/model; otherwise it falls back to the OpenAI-compatible settings. Set `ENABLE_DEV_MIGRATIONS` only for local development; it also relaxes Twilio signature rejection for local simulation.
 
 Generate keys:
 
@@ -83,7 +84,7 @@ cd apps/worker
 corepack pnpm wrangler d1 create clippy-voice
 ```
 
-Copy the returned `database_id` into `wrangler.jsonc`, then:
+Copy the returned `database_id` into the `env.production` D1 binding in `wrangler.jsonc`, then:
 
 ```sh
 corepack pnpm --filter web build
@@ -92,11 +93,12 @@ corepack pnpm wrangler secret put BETTER_AUTH_SECRET
 corepack pnpm wrangler secret put TOKEN_ENCRYPTION_KEY_V1
 corepack pnpm wrangler secret put TWILIO_ACCOUNT_SID
 corepack pnpm wrangler secret put TWILIO_AUTH_TOKEN
-corepack pnpm wrangler secret put OPENAI_API_KEY
+corepack pnpm wrangler secret put OPENROUTER_API_KEY
+# optional fallback: corepack pnpm wrangler secret put OPENAI_API_KEY
 corepack pnpm wrangler secret put PADDLE_CLIENT_TOKEN
 corepack pnpm wrangler secret put PADDLE_WEBHOOK_SECRET
 corepack pnpm wrangler secret put PLATFORM_ADMIN_SECRET
-corepack pnpm wrangler deploy
+corepack pnpm wrangler deploy --env production
 ```
 
 Set production `BETTER_AUTH_URL` to the deployed HTTPS Worker/custom-domain URL before deploying.
@@ -108,6 +110,9 @@ Set production `BETTER_AUTH_URL` to the deployed HTTPS Worker/custom-domain URL 
 3. Create a notification destination pointing to `https://<worker-host>/api/webhooks/paddle` and subscribe to `subscription.activated`, `subscription.created`, `subscription.updated`, `subscription.canceled`, `subscription.paused`, and payment-failure events you want mirrored.
 4. Save the endpoint secret as `PADDLE_WEBHOOK_SECRET`.
 5. Paddle checkout sends `organizationId` in checkout custom data; webhooks use it to mirror subscription state. Verify this field name in the live Paddle event and adjust `processPaddleEvent` if your checkout serializes it differently.
+
+
+For a minimal Twilio/OpenRouter voice test before Paperclip is running, configure a Twilio number voice webhook as `POST https://<worker-host>/twilio/voice/demo`. That endpoint uses the standalone demo Conversation Relay agent and does not require a Paperclip instance or voice PIN. The production inbound agent remains `POST https://<worker-host>/twilio/voice/incoming`.
 
 ## Twilio setup
 

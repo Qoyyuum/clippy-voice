@@ -4,7 +4,7 @@ import type { WorkerEnv } from "./auth";
 import { checkUsage, getEntitlement } from "./billing";
 import { auditVoiceAction, getUsage, recordUsage } from "./db";
 import { confirmationReducer, initialConfirmationState, type ConfirmationState } from "./confirmation";
-import { OpenAiCompatibleLlmClient, type LlmMessage } from "./llm";
+import { llmConfig, OpenAiCompatibleLlmClient, type LlmMessage } from "./llm";
 import { assertAllowedTool, executeReadTool, executeWriteTool, isWriteTool, validateWritePayload } from "./voice-tools";
 
 interface RelayMessage {
@@ -162,7 +162,7 @@ export class CallSession {
     const entitlement = getEntitlement(subscription?.status);
     const usage = await getUsage(this.env.DB, String(this.call?.organization_id), new Date().toISOString().slice(0, 7));
     if (!checkUsage(entitlement, usage, "voice_call").allowed) return this.say("Your organization has reached its monthly voice usage limit. Goodbye.", true);
-    const llm = new OpenAiCompatibleLlmClient({ apiKey: this.env.OPENAI_API_KEY, baseUrl: this.env.OPENAI_BASE_URL, model: this.env.OPENAI_MODEL });
+    const llm = new OpenAiCompatibleLlmClient(llmConfig(this.env));
     const system = `You are Clippy Voice, a concise phone assistant for a Paperclip instance. Use tools for facts and actions. Never invent Paperclip state. Writes require confirmation. Forbidden operations include deletion, termination, credential rotation, permission changes, and billing changes.`;
     if (this.messages.length === 0) this.messages.push({ role: "system", content: system });
     this.messages.push({ role: "user", content: text });
