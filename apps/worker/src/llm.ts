@@ -28,11 +28,31 @@ export const voiceToolDefinitions = [
   { function: { name: "resume_agent", description: "Prepare resuming a Paperclip agent; requires voice confirmation", parameters: params({ agentId: stringField("Agent id") }, ["agentId"]) } },
 ] as const;
 
+export interface LlmEnvironment {
+  OPENAI_API_KEY?: string;
+  OPENAI_BASE_URL?: string;
+  OPENAI_MODEL?: string;
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_BASE_URL?: string;
+  OPENROUTER_MODEL?: string;
+}
+
+export function llmConfig(env: LlmEnvironment): { apiKey?: string; baseUrl?: string; model?: string } {
+  if (env.OPENROUTER_API_KEY) {
+    return {
+      apiKey: env.OPENROUTER_API_KEY,
+      baseUrl: env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1",
+      model: env.OPENROUTER_MODEL ?? env.OPENAI_MODEL ?? "openai/gpt-4o-mini",
+    };
+  }
+  return { apiKey: env.OPENAI_API_KEY, baseUrl: env.OPENAI_BASE_URL, model: env.OPENAI_MODEL };
+}
+
 export class OpenAiCompatibleLlmClient {
   constructor(private readonly options: { apiKey?: string; baseUrl?: string; model?: string; fetchImpl?: typeof fetch }) {}
 
   async complete(messages: LlmMessage[]): Promise<LlmResult> {
-    if (!this.options.apiKey) return { type: "message", content: "The voice model is not configured yet. Please add an OpenAI-compatible API key." };
+    if (!this.options.apiKey) return { type: "message", content: "The voice model is not configured yet. Please add an OpenRouter or OpenAI-compatible API key." };
     const fetchImpl = this.options.fetchImpl ?? fetch;
     const baseUrl = (this.options.baseUrl ?? "https://api.openai.com/v1").replace(/\/+$/, "");
     const response = await fetchImpl(`${baseUrl}/chat/completions`, {

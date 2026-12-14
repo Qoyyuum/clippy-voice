@@ -14,6 +14,9 @@ export interface WorkerEnv {
   OPENAI_API_KEY?: string;
   OPENAI_BASE_URL?: string;
   OPENAI_MODEL?: string;
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_BASE_URL?: string;
+  OPENROUTER_MODEL?: string;
   PADDLE_ENVIRONMENT?: string;
   PADDLE_CLIENT_TOKEN?: string;
   PADDLE_PRICE_ID?: string;

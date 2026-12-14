@@ -60,13 +60,14 @@ Never commit `.dev.vars`. Set production values with `wrangler secret put` from 
 | `TOKEN_ENCRYPTION_KEY_V1` | base64-encoded 32-byte AES-GCM key for Paperclip tokens |
 | `TWILIO_ACCOUNT_SID` | platform Twilio account SID |
 | `TWILIO_AUTH_TOKEN` | validates inbound signatures and creates outbound calls |
-| `OPENAI_API_KEY` | OpenAI-compatible LLM key |
+| `OPENROUTER_API_KEY` | preferred OpenRouter LLM key for the voice agent |
+| `OPENAI_API_KEY` | optional fallback OpenAI-compatible LLM key |
 | `PADDLE_CLIENT_TOKEN` | Paddle.js client token |
 | `PADDLE_WEBHOOK_SECRET` | Paddle notification endpoint secret |
 | `PADDLE_API_KEY` | optional reserved server-side Paddle API key |
 | `PLATFORM_ADMIN_SECRET` | required for platform-operator phone-number assignment API calls |
 
-Public/non-secret vars in `wrangler.jsonc` include `BETTER_AUTH_URL`, `TWILIO_DEFAULT_FROM_NUMBER`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `PADDLE_ENVIRONMENT`, and `PADDLE_PRICE_ID`. Set `ENABLE_DEV_MIGRATIONS` only for local development; it also relaxes Twilio signature rejection for local simulation.
+Public/non-secret vars in `wrangler.jsonc` include `BETTER_AUTH_URL`, `TWILIO_DEFAULT_FROM_NUMBER`, `OPENROUTER_BASE_URL`, `OPENROUTER_MODEL`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `PADDLE_ENVIRONMENT`, and `PADDLE_PRICE_ID`. If `OPENROUTER_API_KEY` is set, the voice agent uses the OpenRouter base/model; otherwise it falls back to the OpenAI-compatible settings. Set `ENABLE_DEV_MIGRATIONS` only for local development; it also relaxes Twilio signature rejection for local simulation.
 
 Generate keys:
 
@@ -92,7 +93,8 @@ corepack pnpm wrangler secret put BETTER_AUTH_SECRET
 corepack pnpm wrangler secret put TOKEN_ENCRYPTION_KEY_V1
 corepack pnpm wrangler secret put TWILIO_ACCOUNT_SID
 corepack pnpm wrangler secret put TWILIO_AUTH_TOKEN
-corepack pnpm wrangler secret put OPENAI_API_KEY
+corepack pnpm wrangler secret put OPENROUTER_API_KEY
+# optional fallback: corepack pnpm wrangler secret put OPENAI_API_KEY
 corepack pnpm wrangler secret put PADDLE_CLIENT_TOKEN
 corepack pnpm wrangler secret put PADDLE_WEBHOOK_SECRET
 corepack pnpm wrangler secret put PLATFORM_ADMIN_SECRET
