@@ -34,6 +34,8 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
   const pair = new WebSocketPair();
   const [client, server] = Object.values(pair);
   server.accept();
+  const maxDemoTurns = 8;
+  let completedTurns = 0;
   const messages: LlmMessage[] = [{
     role: "system",
     content: "You are Clippy Voice Demo, a concise and friendly phone assistant. Answer in short spoken sentences. Do not claim access to Paperclip or any external system. If the caller says goodbye, end the call politely.",
@@ -54,8 +56,13 @@ export async function demoRelayWebSocket(c: Context<{ Bindings: WorkerEnv }>): P
       if (message.type !== "prompt" || message.last === false) return;
       const prompt = String(message.voicePrompt ?? "").trim();
       if (!prompt) return;
+      if (completedTurns >= maxDemoTurns) {
+        say("Thanks for trying the demo. This demo call has reached its question limit. Goodbye.", true);
+        return;
+      }
       messages.push({ role: "user", content: prompt });
       const llm = new OpenAiCompatibleLlmClient({ ...llmConfig(c.env), includeTools: false });
+      completedTurns += 1;
       const result = await llm.complete([messages[0], ...messages.slice(1).slice(-8)]);
       if (result.type === "tool_calls") {
         say("I am only configured for basic conversation right now.");
